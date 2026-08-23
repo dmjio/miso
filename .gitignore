@@ -50,3 +50,5 @@ sample-app-native/android/app/src/main/assets/main.lynx.bundle.sha256
 
 # MicroHs bootstrap (make -f Makefile.mhs)
 .mhs-bootstrap/
+# Lynxtron desktop host (hand-written, not TS output)
+!sample-app-native/desktop/*.js

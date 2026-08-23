@@ -35,3 +35,23 @@ attached device the test boots a headless emulator, which needs KVM.
 
 `ios/conformance-test.sh` does the same on an iOS simulator, also in CI; see
 `ios/README.md`.
+`preBuild` gate rejects a missing or mismatched pair.
+
+## Lynxtron (desktop)
+
+`app-native-lynxtron` is a desktop sample for
+[Lynxtron](https://github.com/lynx-family/lynxtron), an Electron-style host
+that runs ordinary Lynx bundles in Node-managed windows. It exercises every
+channel of `Miso.Native.Lynxtron` (request/reply, fire-and-forget, Node → card
+events, and `contextBridge.exposeInLynxBTS` functions).
+
+```bash
+nix build .#sample-app-native-lynxtron-bundle     # => ./result/main.lynx.bundle
+cd sample-app-native/desktop
+npm install                                        # pulls @lynx-js/lynxtron + binary (macOS / Windows)
+npm start                                          # loads ../../result/main.lynx.bundle
+```
+
+`desktop/main.js` is the main process (`LynxWindow`, `lynxBridge.handle`,
+`sendGlobalEvent`); `desktop/preload.js` exposes Node functions to the card.
+Point `MISO_BUNDLE` at another bundle to host it instead.
