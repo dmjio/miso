@@ -59,7 +59,7 @@
 --
 -- * __Global__: 'id_', 'class_', 'className', 'classes_', 'classList_',
 --   'title_', 'lang_', 'hidden_', 'inert_', 'draggable_', 'tabindex_',
---   'role_', 'data_', 'aria_', 'xmlns_'
+--   'role_', 'data_', 'aria_', 'xmlns_', 'enterkeyhint_'
 -- * __Form__: 'type_', 'value_', 'defaultValue_', 'checked_', 'placeholder_',
 --   'selected_', 'disabled_', 'readonly_', 'required_', 'multiple_',
 --   'autofocus_', 'autocomplete_', 'autocorrect_', 'spellcheck_',
@@ -192,6 +192,7 @@ module Miso.Html.Property
    , spellcheck_
    , role_
    , xmlns_
+   ,enterkeyhint_
    , aria_
    , label_
    , draggable_
@@ -612,6 +613,10 @@ data_ k v = textProp ("data-" <> k) v
 -- | @since 1.9.0.0
 xmlns_ :: MisoString -> Attribute model action
 xmlns_ = textProp "xmlns"
+-----------------------------------------------------------------------------
+-- | <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/enterkeyhint>
+enterkeyhint_ :: MisoString -> Attribute model action
+enterkeyhint_ = textProp "enterkeyhint"
 -----------------------------------------------------------------------------
 -- | @since 1.9.0.0
 aria_ :: MisoString -> MisoString -> Attribute model action
