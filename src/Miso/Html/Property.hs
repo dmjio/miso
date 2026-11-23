@@ -79,6 +79,7 @@
 --   'httpEquiv_', 'language_', 'scoped_'
 -- * __\<iframe\>__: 'sandbox_', 'seamless_', 'srcdoc_', 'frameborder_',
 --   'scrolling_'
+-- * __Button__: 'command_', 'commandFor_'
 -- * __Dialog__: 'closedby_'
 -- * __Misc__: 'open_', 'reversed_', 'default_', 'kind_', 'srclang_',
 --   'label_', 'autosave_', 'formation_', 'ref_'
@@ -200,6 +201,8 @@ module Miso.Html.Property
    , scrolling_
    , tabindex_
    , open_
+   , command_
+   , commandFor_
    ) where
 -----------------------------------------------------------------------------
 import           Miso.Types
@@ -621,6 +624,14 @@ enterkeyhint_ = textProp "enterkeyhint"
 -- | @since 1.9.0.0
 aria_ :: MisoString -> MisoString -> Attribute model action
 aria_ k = textProp ("aria-" <> k)
+-----------------------------------------------------------------------------
+-- | <https://developer.mozilla.org/en-US/docs/Web/API/HTMLButtonElement/command>
+command_ :: MisoString -> Attribute model action
+command_ = textProp "command"
+-----------------------------------------------------------------------------
+-- | <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#commandfor>
+commandFor_ :: MisoString -> Attribute model action
+commandFor_ = textProp "commandFor"
 -----------------------------------------------------------------------------
 -- | @since 1.9.0.0
 label_ :: MisoString -> Attribute model action
