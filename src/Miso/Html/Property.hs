@@ -192,7 +192,7 @@ module Miso.Html.Property
    , spellcheck_
    , role_
    , xmlns_
-   ,enterkeyhint_
+   , enterkeyhint_
    , aria_
    , label_
    , draggable_
