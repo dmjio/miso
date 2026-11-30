@@ -59,7 +59,7 @@
 --
 -- * __Global__: 'id_', 'class_', 'className', 'classes_', 'classList_',
 --   'title_', 'lang_', 'hidden_', 'inert_', 'draggable_', 'tabindex_',
---   'role_', 'data_', 'aria_', 'xmlns_'
+--   'role_', 'data_', 'aria_', 'xmlns_', 'enterkeyhint_'
 -- * __Form__: 'type_', 'value_', 'defaultValue_', 'checked_', 'placeholder_',
 --   'selected_', 'disabled_', 'readonly_', 'required_', 'multiple_',
 --   'autofocus_', 'autocomplete_', 'autocorrect_', 'spellcheck_',
@@ -79,6 +79,8 @@
 --   'httpEquiv_', 'language_', 'scoped_'
 -- * __\<iframe\>__: 'sandbox_', 'seamless_', 'srcdoc_', 'frameborder_',
 --   'scrolling_'
+-- * __Button__: 'command_', 'commandFor_'
+-- * __Dialog__: 'closedby_'
 -- * __Misc__: 'open_', 'reversed_', 'default_', 'kind_', 'srclang_',
 --   'label_', 'autosave_', 'formation_', 'ref_'
 --
@@ -110,6 +112,7 @@ module Miso.Html.Property
    , accept_
    , acceptCharset_
    , action_
+   , closedby_
    , autocomplete_
    , autofocus_
    , autosave_
@@ -190,6 +193,7 @@ module Miso.Html.Property
    , spellcheck_
    , role_
    , xmlns_
+   , enterkeyhint_
    , aria_
    , label_
    , draggable_
@@ -197,6 +201,8 @@ module Miso.Html.Property
    , scrolling_
    , tabindex_
    , open_
+   , command_
+   , commandFor_
    ) where
 -----------------------------------------------------------------------------
 import           Miso.Types
@@ -255,6 +261,10 @@ acceptCharset_   = textProp "acceptCharset"
 -- | <https://developer.mozilla.org/en-US/docs/Web/API/HTMLFormElement/action>
 action_ :: MisoString -> Attribute model action
 action_  = textProp "action"
+-----------------------------------------------------------------------------
+-- | <https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/closedBy>
+closedby_ :: MisoString -> Attribute modal action
+closedby_ = textProp "closedby"
 -----------------------------------------------------------------------------
 -- | <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/autocomplete>
 autocomplete_ :: MisoString -> Attribute model action
@@ -607,9 +617,21 @@ data_ k v = textProp ("data-" <> k) v
 xmlns_ :: MisoString -> Attribute model action
 xmlns_ = textProp "xmlns"
 -----------------------------------------------------------------------------
+-- | <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/enterkeyhint>
+enterkeyhint_ :: MisoString -> Attribute model action
+enterkeyhint_ = textProp "enterkeyhint"
+-----------------------------------------------------------------------------
 -- | @since 1.9.0.0
 aria_ :: MisoString -> MisoString -> Attribute model action
 aria_ k = textProp ("aria-" <> k)
+-----------------------------------------------------------------------------
+-- | <https://developer.mozilla.org/en-US/docs/Web/API/HTMLButtonElement/command>
+command_ :: MisoString -> Attribute model action
+command_ = textProp "command"
+-----------------------------------------------------------------------------
+-- | <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#commandfor>
+commandFor_ :: MisoString -> Attribute model action
+commandFor_ = textProp "commandFor"
 -----------------------------------------------------------------------------
 -- | @since 1.9.0.0
 label_ :: MisoString -> Attribute model action
