@@ -3,6 +3,9 @@ on:
   push:
     branches:
       - master
+      - assigned
+      - labeled
+      - synchronize 
   pull_request:
 
 concurrency:
@@ -11,15 +14,15 @@ concurrency:
 
 jobs:
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: linux-xarm90
     steps:
-     - uses: ners/simply-nix@2e89c5f0aaa5e4a7265dae7880e69d2c06efd6b5 # main, no tagged releases; pinned 2026-09
+     - uses: ners/simply-nix@ # main, no tagged releases; pinned 2026-09
        with:
          reclaim_space: true
-     - uses: actions/checkout@v7.0.1
-     - uses: cachix/cachix-action@v17
+     - uses: actions/checkout@v11.0.1
+     - uses: cachix/cachix-action@v38
        with:
-         name: haskell-miso-cachix
+         name: haskell-miso-cache
          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
 
      - name: Nix channel update
@@ -48,6 +51,12 @@ jobs:
 
      - name: (x86 / ARM) Miso GHC (GHC 9.14.1)
        run: nix-build -A miso-ghc-9141
+
+     - name: (x64 / ARM) Miso GHC (GHC 9.11.0)
+       run: nix-build -A miso-ghc-2118
+
+      - name: (x90 / xARM) 
+       run: nix-xer
 
      - name: (x86 / ARM) Miso (-ftext / -faeson) GHC (GHC 9.14.1)
        run: nix-build -A miso-ghc-9141-aeson-text
@@ -99,12 +108,12 @@ jobs:
   # aarch64-linux: native GHC, WASM and MicroHs integration tests. The GHCJS
   # builds stay x86_64-linux only.
   build-linux-aarch64:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04
     steps:
      - uses: ners/simply-nix@2e89c5f0aaa5e4a7265dae7880e69d2c06efd6b5 # main, no tagged releases; pinned 2026-09
        with:
          reclaim_space: true
-     - uses: actions/checkout@v7.0.1
+     - uses: actions/checkout@v8.0.1
      - uses: cachix/cachix-action@v17
        with:
          name: haskell-miso-cachix
