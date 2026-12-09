@@ -24,7 +24,7 @@
 # MicroHs with the JSVal/JavaScript FFI and browser targets: haskell-miso/MicroHs,
 # branch jsval.  Upstream augustss/MicroHs will not work.
 MICROHS_URL   := https://github.com/haskell-miso/MicroHs
-MICROHS_REV   := f08a692b17199d9b3ecf1dff72771743f604f6b6
+MICROHS_REV   := 0d172172ca9678b45b9533880decf616fb44e44b
 
 GHC_COMPAT_URL := https://github.com/augustss/ghc-compat
 GHC_COMPAT_REV := e04bd70e4040d52cd1d319387bda7514000b58a0
