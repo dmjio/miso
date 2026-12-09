@@ -418,11 +418,18 @@ consoleWarn v = do
 -- See <https://developer.mozilla.org/en-US/docs/Web/API/Console/error>
 --
 -- Console logging of JavaScript strings.
+--
+-- On Lynx, also sent to the device log once
+-- 'Miso.Native.FFI.enableDebugging' has been called.
 consoleError :: MisoString -> IO ()
 {-# INLINABLE consoleError #-}
 consoleError v = do
   _ <- jsg "console" # "error" $ [ms v]
-  pure ()
+  -- Only defined on Lynx's background thread (ts/miso-native.ts).
+  errorReporterHook <- fromJSVal =<< jsg "misoReportError"
+  case errorReporterHook of
+    Just report -> apply report [ms v]
+    Nothing -> pure ()
 -----------------------------------------------------------------------------
 -- | Console-logging of JSVal
 consoleLog' :: ToArgs a => a -> IO ()
