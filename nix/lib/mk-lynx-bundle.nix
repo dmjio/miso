@@ -32,8 +32,19 @@ pkgs:
 with pkgs.lib;
 
 let
+  # The emscripten wasm2js glue linked into all.js (`-sWASM=0`) runs
+  # `if (!globalThis.WebAssembly) err("no native wasm support detected")` at load.
+  # wasm2js brings its own WebAssembly shim, so nothing is wrong, but Lynx's main
+  # thread has no WebAssembly and turns that console.error into a Lynx error
+  # (110100) on every load. An empty global satisfies the check; imports run in
+  # order, so this must come first.
+  preludeJs = pkgs.writeText "prelude.js" ''
+    if (typeof globalThis.WebAssembly === 'undefined') globalThis.WebAssembly = {};
+  '';
+
   entryJs = pkgs.writeText "entry.js" (
-    optionalString (assets != null) "import './__assets.js';\n"
+    "import './__prelude.js';\n"
+    + optionalString (assets != null) "import './__assets.js';\n"
     + optionalString (styles != null) "import './styles.css';\n"
     + "import './all.js';\n"
   );
@@ -66,6 +77,7 @@ pkgs.stdenv.mkDerivation {
     ln -s ${pkgs.rspeedy}/lib/node_modules build/node_modules
     cp ${lynxConfig} build/lynx.config.ts
     cp ${entryJs} build/entry.js
+    cp ${preludeJs} build/__prelude.js
     ${optionalString (styles != null) "cp ${styles} build/styles.css"}
     ${optionalString (assets != null) ''
       cp -r ${assets} build/assets
