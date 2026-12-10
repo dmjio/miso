@@ -33,7 +33,7 @@ rec {
     # and installs cpphs, mcabal and the base package.
     buildPhase = ''
       runHook preBuild
-      make bin/mhs bin/cpphs bin/mcabal
+      make bin/mhs libexec/cpphs bin/mcabal
       runHook postBuild
     '';
     installPhase = ''
@@ -42,7 +42,9 @@ rec {
       export HOME=$TMPDIR
       make MCABAL=$out/lib/mcabal install
       mkdir -p $out/bin
-      for b in mhs mcabal cpphs; do ln -s ../lib/mcabal/bin/$b $out/bin/$b; done
+      for b in mhs mcabal; do ln -s ../lib/mcabal/bin/$b $out/bin/$b; done
+      # mhs runs cpphs from the libexec directory next to its bin directory
+      ln -s lib/mcabal/libexec $out/libexec
       runHook postInstall
     '';
     passthru = { isMhs = true; };

@@ -113,7 +113,7 @@ microhs: $(STAMP)/microhs
 $(STAMP)/microhs:
 	@mkdir -p $(STAMP)
 	$(call git-at-rev,MicroHs,$(MICROHS_URL),$(MICROHS_REV))
-	$(MAKE) -C $(SRC)/MicroHs bin/mhs bin/cpphs bin/mcabal
+	$(MAKE) -C $(SRC)/MicroHs bin/mhs libexec/cpphs bin/mcabal
 	# Paths_MicroHs.hs bakes in the data directory and is not regenerated
 	# on its own, so drop it in case an earlier build used another CABALDIR.
 	rm -f $(SRC)/MicroHs/dist-mcabal/Paths_MicroHs.hs
