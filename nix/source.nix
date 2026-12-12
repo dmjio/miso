@@ -76,8 +76,8 @@ in
   microhs = fetchFromGitHub {
     owner = "haskell-miso";
     repo = "MicroHs";
-    rev = "4892fcac314a86d828541c3f0c6c20b21512166e";
-    hash = "sha256-kVBLvh5q314hK6IY+YPjjlw+4jSuMnHEYJrtHyK9hxs=";
+    rev = "4473e6a98c523e6e90407e9d32babca27a81b697";
+    hash = "sha256-sadx4YMZ/L7W9my2aJm4Uj7Uk8F4KRTtTDDCG965TZw=";
   };
   mhs-ghc-compat = fetchFromGitHub {
     owner = "augustss";
