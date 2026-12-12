@@ -71,13 +71,13 @@ in
   };
 
   # MicroHs (mhs) with the JSVal / JavaScript FFI, browser targets and
-  # js-sources support (haskell-miso/MicroHs, branch jsval), plus the
+  # js-sources support (augustss/MicroHs master), plus the
   # packages miso needs when built with mhs.  See nix/mhs/default.nix.
   microhs = fetchFromGitHub {
-    owner = "haskell-miso";
+    owner = "augustss";
     repo = "MicroHs";
-    rev = "4473e6a98c523e6e90407e9d32babca27a81b697";
-    hash = "sha256-sadx4YMZ/L7W9my2aJm4Uj7Uk8F4KRTtTDDCG965TZw=";
+    rev = "7fdb9aae442345ba80a7371d04289852a5f7b9e2";
+    hash = "sha256-7CC6NMoJUOz2vTsEt09F4sS7MkxKxXEjuByV9rUjpsA=";
   };
   mhs-ghc-compat = fetchFromGitHub {
     owner = "augustss";
