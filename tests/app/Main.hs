@@ -250,7 +250,7 @@ rAFStopComponent =
 data ProtocolAction
   = ProtocolConnect
   | ProtocolOpened Int
-  | ProtocolSelected (Maybe MisoString)
+  | ProtocolSelected Int (Maybe MisoString)
   | ProtocolClosed
   | ProtocolIgnore
   deriving stock (Show, Eq, Generic)
@@ -271,10 +271,12 @@ protocolComponent result closed offered =
         WS.connectTextWith WS.defaultConnectOptions { WS.protocols = offered }
           "ws://127.0.0.1:8081/ws" (\(WS.WebSocket n) -> ProtocolOpened n) (const ProtocolClosed)
           (const ProtocolIgnore) (const ProtocolIgnore)
-      ProtocolOpened n -> do
-        WS.protocol (WS.WebSocket n) ProtocolSelected
+      -- Close only after protocol has answered: effects run concurrently,
+      -- so closing alongside it could remove the socket before it is read.
+      ProtocolOpened n -> WS.protocol (WS.WebSocket n) (ProtocolSelected n)
+      ProtocolSelected n selected -> do
+        io_ (putMVar result selected)
         WS.close (WS.WebSocket n)
-      ProtocolSelected selected -> io_ (putMVar result selected)
       ProtocolClosed -> io_ (putMVar closed ())
       ProtocolIgnore -> pure ()
 -----------------------------------------------------------------------------
