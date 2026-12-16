@@ -12,7 +12,9 @@ let
   node = lock.nodes.${lock.nodes.root.inputs.ghc-wasm-meta}.locked;
   # A base64 narHash can contain '+', '/' and '='; percent-encode for the URL.
   encode = builtins.replaceStrings [ "+" "/" "=" ] [ "%2B" "%2F" "%3D" ];
+  # Only a gitlab lock has a host; github: references have none.
+  host = if node ? host then "host=${node.host}&" else "";
 in
 (builtins.getFlake
-  "${node.type}:${node.owner}/${node.repo}/${node.rev}?host=${node.host}&narHash=${encode node.narHash}"
+  "${node.type}:${node.owner}/${node.repo}/${node.rev}?${host}narHash=${encode node.narHash}"
 ).outputs
