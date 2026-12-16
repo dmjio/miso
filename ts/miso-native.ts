@@ -35,20 +35,38 @@ if (typeof (globalThis as any)['fetch'] === 'undefined') {
    is prefixed `[miso]` so it's greppable.
    The override is always installed but only forwards when `globalThis.debug` is
    truthy — checked per-call, NOT at install time — so enabling it after startup
-   works. Turn it on from Haskell via `Miso.Native.FFI.enableDebugging`. */
+   works. Turn it on from Haskell via `Miso.Native.FFI.enableDebugging`.
+   Some hosts reject or silently ignore writes to `console`'s methods (Lynxtron's
+   background thread ignores them), so check that the override took; if not,
+   `misoConsole` is a plain object with the bundle's console methods, bound once,
+   and the bridged `error`. Miso's own diagnostics below use `misoConsole`, and
+   the background thread publishes it on `globalThis` for the Haskell FFI. */
+const CONSOLE_METHODS = [
+  'log', 'info', 'warn', 'error', 'debug', 'trace', 'assert', 'dir', 'table',
+  'count', 'countReset', 'group', 'groupCollapsed', 'groupEnd', 'time', 'timeEnd', 'timeLog',
+];
+let misoConsole: Console = console;
 try {
   if (typeof (lynx as any)['reportError'] === 'function') {
     const report = (msg: string) => {
       try { (lynx as any).reportError(new Error(msg)); } catch (_e) { /* never let logging throw */ }
     };
     const origError = console.error.bind(console);
-    console.error = (...args: any[]) => {
+    const bridgedError = (...args: any[]) => {
       origError(...args);
       if ((globalThis as any)['debug'])
         report('[miso] ' + args.map(a => { try { return String(a); } catch (_e) { return '<?>'; } }).join(' '));
     };
+    try { console.error = bridgedError; } catch (_e) { /* checked below */ }
+    if (console.error !== bridgedError) {
+      const bridged: any = {};
+      for (const k of CONSOLE_METHODS)
+        if (typeof (console as any)[k] === 'function') bridged[k] = (console as any)[k].bind(console);
+      bridged.error = bridgedError;
+      misoConsole = bridged;
+    }
   }
-} catch (_e) { /* host may freeze `console`; bridging is best-effort */ }
+} catch (_e) { /* bridging is best-effort */ }
 
 import {
   diff,
@@ -139,9 +157,9 @@ globalThis['miso'] = {
     const drawing = globalThis[name]['drawingContext'];
     const events  = globalThis[name]['eventContext'];
     if (!drawing)
-       console.error('"drawingContext" not defined at globalThis[' + name + '].drawingContext');
+       misoConsole.error('"drawingContext" not defined at globalThis[' + name + '].drawingContext');
     if (!events)
-       console.error('"eventContext" not defined at globalThis[' + name + '].eventContext');
+       misoConsole.error('"eventContext" not defined at globalThis[' + name + '].eventContext');
     globalThis['miso']['drawingContext'] = drawing;
     globalThis['miso']['eventContext'] = events;
   }
@@ -174,6 +192,14 @@ globalThis['invokeExec'] = function
 
 if (onBTS()) {
   globalThis['lynx'] = lynx;
+  /* Haskell's console FFI calls go through `globalThis.console`, but Lynx gives
+     the bundle its own `console`, which is what reaches the Lynx log (and what
+     the `reportError` bridge above patches). On some hosts the two differ: on
+     Lynxtron's background thread `globalThis.console` is the bare V8 context's
+     console, whose output goes nowhere. Publish the bundle's one (or the bridged
+     view of it, see above), as for `lynx`.
+     Best-effort, like the bridge above: a host may make the global read-only. */
+  try { globalThis['console'] = misoConsole; } catch (_e) { /* keep the host's console */ }
   globalThis['patches'] = [];
   bts();
 } else {
