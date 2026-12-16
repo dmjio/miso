@@ -323,7 +323,9 @@ sharedSocketParent open received closed childCloses =
       SharedReceived msg -> do
         io_ (putMVar received msg)
         unless childCloses $
-          get >>= mapM_ (WS.close . WS.WebSocket)
+          get >>= \case
+            Just n -> WS.close (WS.WebSocket n)
+            Nothing -> pure ()
       SharedClosed -> io_ (putMVar closed ())
       SharedIgnore -> pure ()
     sharedOpened' (WS.WebSocket n) = SharedOpened n
