@@ -2384,6 +2384,9 @@ jsDSLTests = do
         (`shouldBe` True) =<< liftIO (fromJSValUnchecked =<< getProp "foo" c)
       it "Should call eval" $ do
         (`shouldBe` (4 :: Int)) =<< liftIO (fromJSValUnchecked =<< eval "2+2")
+      it "Should call a constructor with no arguments via new_" $ do
+        arr <- liftIO (new_ (jsg "Array"))
+        (`shouldBe` (0 :: Int)) =<< liftIO (fromJSValUnchecked =<< arr ! "length")
 -----------------------------------------------------------------------------
 marshalTests :: Test ()
 marshalTests = do
