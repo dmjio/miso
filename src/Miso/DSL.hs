@@ -84,6 +84,7 @@
 -- o \<- 'create'                            -- new empty object  {}
 -- o \<- 'createWith' [(\"x\", 1), (\"y\", 2)]  -- { x: 1, y: 2 }
 -- v \<- 'new' constructor args              -- new Constructor(...args)
+-- v \<- 'new_' constructor                  -- new Constructor()
 -- @
 --
 -- = Callbacks
@@ -148,6 +149,7 @@ module Miso.DSL
   , listProps
   , call
   , new
+  , new_
   , create
   , createWith
   , setProp
@@ -699,6 +701,23 @@ new constr args = do
   freeJSVal argv
   pure result
 {-# INLINABLE new #-}
+-----------------------------------------------------------------------------
+-- | Instantiates a new JS t'Object', calling the constructor with no arguments.
+--
+-- Avoids the ambiguous type of an empty argument list (@new constructor []@).
+--
+-- @
+-- date <- new_ (jsg \"Date\")
+-- @
+--
+-- @since 1.16.0.0
+new_
+  :: ToObject constructor
+  => constructor
+  -- ^ JavaScript constructor function (e.g. @jsg \"Date\"@)
+  -> IO JSVal
+new_ constr = new constr ()
+{-# INLINABLE new_ #-}
 -----------------------------------------------------------------------------
 -- | Creates a new JS t'Object'
 create :: IO Object
