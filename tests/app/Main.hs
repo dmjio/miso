@@ -250,7 +250,7 @@ rAFStopComponent =
 data ProtocolAction
   = ProtocolConnect
   | ProtocolOpened Int
-  | ProtocolSelected (Maybe MisoString)
+  | ProtocolSelected Int (Maybe MisoString)
   | ProtocolClosed
   | ProtocolIgnore
   deriving stock (Show, Eq, Generic)
@@ -271,12 +271,76 @@ protocolComponent result closed offered =
         WS.connectTextWith WS.defaultConnectOptions { WS.protocols = offered }
           "ws://127.0.0.1:8081/ws" (\(WS.WebSocket n) -> ProtocolOpened n) (const ProtocolClosed)
           (const ProtocolIgnore) (const ProtocolIgnore)
-      ProtocolOpened n -> do
-        WS.protocol (WS.WebSocket n) ProtocolSelected
+      -- Close only after protocol has answered: effects run concurrently,
+      -- so closing alongside it could remove the socket before it is read.
+      ProtocolOpened n -> WS.protocol (WS.WebSocket n) (ProtocolSelected n)
+      ProtocolSelected n selected -> do
+        io_ (putMVar result selected)
         WS.close (WS.WebSocket n)
-      ProtocolSelected selected -> io_ (putMVar result selected)
       ProtocolClosed -> io_ (putMVar closed ())
       ProtocolIgnore -> pure ()
+-----------------------------------------------------------------------------
+data SharedAction
+  = SharedConnect
+  | SharedOpened Int
+  | SharedReceived MisoString
+  | SharedClosed
+  | SharedIgnore
+  deriving stock (Show, Eq, Generic)
+#ifndef __MHS__
+  deriving anyclass (JSON.FromJSON, JSON.ToJSON)
+#endif
+-----------------------------------------------------------------------------
+data SharedChildAction
+  = SharedChildMount
+  | SharedChildState Bool
+  deriving stock (Show, Eq, Generic)
+#ifndef __MHS__
+  deriving anyclass (JSON.FromJSON, JSON.ToJSON)
+#endif
+-----------------------------------------------------------------------------
+-- | A parent opens a WebSocket to the echo server and passes it to a child via
+-- @props@ (dmjio/miso#1739). On mount the child puts whether it sees the socket
+-- as OPEN into @open@ and sends "from child" on it. The echo comes back to
+-- the parent (only the opener gets messages), which puts it into @received@.
+-- Then the socket is closed, by the child if @childCloses@, else by the parent,
+-- and the parent's @onClosed@ puts () into @closed@.
+sharedSocketParent
+  :: MVar Bool -> MVar MisoString -> MVar () -> Bool
+  -> Component () () (Maybe Int) SharedAction
+sharedSocketParent open received closed childCloses =
+  (component Nothing update_ view_)
+  { mount = Just SharedConnect }
+  where
+    view_ = \case
+      Nothing -> div_ [] []
+      Just n -> div_ [] [ mountWithProps n child ]
+    update_ = \case
+      SharedConnect ->
+        WS.connectText "ws://127.0.0.1:8081/ws" sharedOpened'
+          (const SharedClosed) SharedReceived (const SharedIgnore)
+      SharedOpened n -> put (Just n)
+      SharedReceived msg -> do
+        io_ (putMVar received msg)
+        unless childCloses $
+          get >>= \case
+            Just n -> WS.close (WS.WebSocket n)
+            Nothing -> pure ()
+      SharedClosed -> io_ (putMVar closed ())
+      SharedIgnore -> pure ()
+    sharedOpened' (WS.WebSocket n) = SharedOpened n
+    child :: Component () Int () SharedChildAction
+    child = (component () childUpdate (\_ -> div_ [] []))
+      { mount = Just SharedChildMount }
+    childUpdate = \case
+      SharedChildMount -> do
+        ws <- WS.WebSocket <$> getProps
+        WS.socketState ws (SharedChildState . (== WS.OPEN))
+        WS.sendText ws "from child"
+      SharedChildState isOpen -> do
+        io_ (putMVar open isOpen)
+        when childCloses $
+          WS.close . WS.WebSocket =<< getProps
 -----------------------------------------------------------------------------
 data ConnectAction
   = ConnectStart
@@ -642,6 +706,25 @@ webSocketTests = do
         liftIO (startApp mempty (protocolComponent result closed []))
         (`shouldBe` Nothing) =<< liftIO (takeMVar result)
         liftIO (takeMVar closed)
+      it "Should let a child use a WebSocket its parent passed down via props" $ do
+        open <- liftIO newEmptyMVar
+        received <- liftIO newEmptyMVar
+        closed <- liftIO newEmptyMVar
+        liftIO (startApp mempty (sharedSocketParent open received closed False))
+        isOpen <- liftIO (takeMVar open)
+        isOpen `shouldBe` True
+        -- if the child cannot see the socket, its send is lost: don't wait for the echo
+        when isOpen $ do
+          (`shouldBe` "from child") =<< liftIO (takeMVar received)
+          liftIO (takeMVar closed)
+      it "Should let a child close a WebSocket its parent opened" $ do
+        open <- liftIO newEmptyMVar
+        received <- liftIO newEmptyMVar
+        closed <- liftIO newEmptyMVar
+        liftIO (startApp mempty (sharedSocketParent open received closed True))
+        isOpen <- liftIO (takeMVar open)
+        isOpen `shouldBe` True
+        when isOpen $ liftIO (takeMVar closed)
       it "Should call onClosed (1006, not clean) when the connection cannot be created" $ do
         result <- liftIO newEmptyMVar
         liftIO (startApp mempty (connectComponent result "not a url"))

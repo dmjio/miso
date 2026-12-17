@@ -42,19 +42,17 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "host": "gitlab.haskell.org",
         "lastModified": 1789039765,
         "narHash": "sha256-XzoDVK/1hsI+VUf5tPyhhzfZKfXTzm4hCrrHwCLz9AI=",
         "owner": "haskell-wasm",
         "repo": "ghc-wasm-meta",
         "rev": "358ea50b8496a69da6ce375c0c58bc049dbcb92d",
-        "type": "gitlab"
+        "type": "github"
       },
       "original": {
-        "host": "gitlab.haskell.org",
         "owner": "haskell-wasm",
         "repo": "ghc-wasm-meta",
-        "type": "gitlab"
+        "type": "github"
       }
     },
     "nixpkgs": {

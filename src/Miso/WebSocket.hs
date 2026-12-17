@@ -92,6 +92,20 @@
 -- * 'emptyWebSocket' (@= -1@) is a null sentinel you can store in the
 --   model before a connection has been established.
 --
+-- = Sharing a connection between components
+--
+-- A t'WebSocket' can be passed to other components, e.g. to a child via
+-- @props@. Any component holding it can send on it, query its 'socketState'
+-- or 'protocol', and 'close' it. Two things stay with the component that
+-- opened the connection:
+--
+-- * Its callbacks: @onOpen@, @onClosed@, @onMessage@ and @onError@ deliver
+--   actions to that component only. Forward received messages yourself (e.g.
+--   through @props@ or mail) if other components need them.
+-- * Its lifetime: the connection is closed when that component unmounts. To
+--   share a connection that outlives a component, open it in a component
+--   that stays mounted, such as the root.
+--
 -- = Types
 --
 -- * t'WebSocket' — an opaque integer file descriptor returned by @onOpen@.

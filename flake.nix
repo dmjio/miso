@@ -27,8 +27,10 @@
     flake-utils.url = "github:numtide/flake-utils";
 
     # Miso uses this compiling for WebAssembly
+    # The GitHub mirror of gitlab.haskell.org/haskell-wasm/ghc-wasm-meta:
+    # CI runners often time out downloading from gitlab.haskell.org.
     ghc-wasm-meta.url =
-      "gitlab:haskell-wasm/ghc-wasm-meta?host=gitlab.haskell.org";
+      "github:haskell-wasm/ghc-wasm-meta";
 
     # dmj: (leave commented for now, we might cache our own copy of ghc-wasm if we need to)
     #

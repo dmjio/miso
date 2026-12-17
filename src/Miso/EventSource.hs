@@ -27,6 +27,10 @@
 -- the current ready-state, and 'emptyEventSource' provides a zero-value for
 -- use in the model before a connection is established.
 --
+-- An t'EventSource' can be passed to other components (e.g. via @props@),
+-- and any of them can 'close' it. Its callbacks deliver actions only to the
+-- component that opened it, and it is closed when that component unmounts.
+--
 ----------------------------------------------------------------------------
 module Miso.EventSource
   ( -- *** EventSource

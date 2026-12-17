@@ -1866,9 +1866,16 @@ broadcast msg = do
 -----------------------------------------------------------------------------
 type Socket = JSVal
 -----------------------------------------------------------------------------
-type WebSockets = IM.IntMap (IM.IntMap Socket)
+-- | Open t'WebSocket' connections, keyed by t'WebSocket' identifier.
+--
+-- Identifiers are unique across components, so any component that is given a
+-- t'WebSocket' (e.g. via @props@) can use it. The t'ComponentId' is the owner:
+-- the component that opened the connection, whose unmount closes it.
+type WebSockets = IM.IntMap (ComponentId, Socket)
 -----------------------------------------------------------------------------
-type EventSources = IM.IntMap (IM.IntMap Socket)
+-- | Open t'EventSource' connections, keyed by t'EventSource' identifier,
+-- with their owner (see 'WebSockets').
+type EventSources = IM.IntMap (ComponentId, Socket)
 -----------------------------------------------------------------------------
 websocketConnections :: IORef WebSockets
 {-# NOINLINE websocketConnections #-}
@@ -2033,7 +2040,7 @@ websocketCore core = do
     webSocketId <- freshWebSocket
     -- the connection is forgotten once the server closes it, not only on 'close'
     let closed onClosed = \closeEvent -> do
-          forgetWebSocket _componentInfoId webSocketId
+          forgetWebSocket webSocketId
           sink . onClosed =<< fromJSValUnchecked closeEvent
     socket <- core webSocketId sink closed
     -- a constructor that threw returns undefined: no handle to keep
@@ -2043,59 +2050,42 @@ websocketCore core = do
     insertWebSocket :: ComponentId -> WebSocket -> Socket -> IO ()
     insertWebSocket componentId_ (WebSocket socketId) socket =
       atomicModifyIORef' websocketConnections $ \websockets ->
-          (update websockets, ())
-      where
-        update websockets =
-          IM.unionWith IM.union websockets
-            $ IM.singleton componentId_
-            $ IM.singleton socketId socket
+        (IM.insert socketId (componentId_, socket) websockets, ())
 
     freshWebSocket :: IO WebSocket
     freshWebSocket = WebSocket <$>
       atomicModifyIORef' websocketConnectionIds (\x -> (x + 1, x))
 -----------------------------------------------------------------------------
-forgetWebSocket :: ComponentId -> WebSocket -> IO ()
-forgetWebSocket vcompId (WebSocket socketId) =
+forgetWebSocket :: WebSocket -> IO ()
+forgetWebSocket (WebSocket socketId) =
   atomicModifyIORef' websocketConnections $ \websockets ->
-    (IM.adjust (IM.delete socketId) vcompId websockets, ())
+    (IM.delete socketId websockets, ())
 -----------------------------------------------------------------------------
-getWebSocket :: ComponentId -> WebSocket -> WebSockets -> Maybe Socket
-getWebSocket vcompId (WebSocket websocketId) =
-  IM.lookup websocketId <=< IM.lookup vcompId
+getWebSocket :: WebSocket -> WebSockets -> Maybe Socket
+getWebSocket (WebSocket websocketId) = fmap snd . IM.lookup websocketId
 -----------------------------------------------------------------------------
+-- | Close the t'WebSocket' connections a component opened (on unmount).
 finalizeWebSockets :: ComponentId -> IO ()
 finalizeWebSockets vcompId = do
-  mapM_ (mapM_ FFI.websocketClose . IM.elems) .
-    IM.lookup vcompId =<< readIORef websocketConnections
-  dropComponentWebSockets
-    where
-      dropComponentWebSockets :: IO ()
-      dropComponentWebSockets =
-        atomicModifyIORef' websocketConnections $ \websockets ->
-          (IM.delete vcompId websockets, ())
+  owned <- atomicModifyIORef' websocketConnections $ \websockets ->
+    let (mine, rest) = IM.partition ((== vcompId) . fst) websockets
+    in (rest, mine)
+  mapM_ (FFI.websocketClose . snd) (IM.elems owned)
 -----------------------------------------------------------------------------
 -- | <https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/close>
+--
+-- Any component holding the t'WebSocket' can close it, not only the one that opened it.
 websocketClose :: WebSocket -> Effect context props model action
-websocketClose socketId = do
-  ComponentInfo {..} <- ask
+websocketClose (WebSocket socketId) =
   io_ $ do
     result <-
       atomicModifyIORef' websocketConnections $ \imap ->
-        dropWebSocket _componentInfoId socketId imap =:
-          getWebSocket _componentInfoId socketId imap
+        IM.delete socketId imap =: IM.lookup socketId imap
     case result of
       Nothing ->
         pure ()
-      Just socket ->
+      Just (_, socket) ->
         FFI.websocketClose socket
-  where
-    dropWebSocket :: ComponentId -> WebSocket -> WebSockets -> WebSockets
-    dropWebSocket vcompId (WebSocket websocketId) websockets = do
-      case IM.lookup vcompId websockets of
-        Nothing ->
-          websockets
-        Just componentSockets ->
-          IM.insert vcompId (IM.delete websocketId componentSockets) websockets
 -----------------------------------------------------------------------------
 -- | <https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/send>
 websocketSend
@@ -2103,10 +2093,9 @@ websocketSend
   => WebSocket
   -> Payload value
   -> Effect context props model action
-websocketSend socketId msg = do
-  ComponentInfo {..} <- ask
+websocketSend socketId msg =
   io_ $ do
-    getWebSocket _componentInfoId socketId <$> readIORef websocketConnections >>= \case
+    getWebSocket socketId <$> readIORef websocketConnections >>= \case
       Nothing -> pure ()
       Just socket ->
         case msg of
@@ -2124,10 +2113,9 @@ websocketSend socketId msg = do
 -- If the t'WebSocket' identifier does not exist a 'CLOSED' is returned.
 --
 socketState :: WebSocket -> (SocketState -> action) -> Effect context props model action
-socketState socketId callback = do
-  ComponentInfo {..} <- ask
+socketState socketId callback =
   withSink $ \sink -> do
-     getWebSocket _componentInfoId socketId <$> readIORef websocketConnections >>= \case
+     getWebSocket socketId <$> readIORef websocketConnections >>= \case
       Just socket -> do
         x <- socket ! ("readyState" :: MisoString)
         socketstate <- toEnum <$> fromJSValUnchecked x
@@ -2143,10 +2131,9 @@ socketState socketId callback = do
 --
 -- @since 1.16.0.0
 websocketProtocol :: WebSocket -> (Maybe MisoString -> action) -> Effect context props model action
-websocketProtocol socketId callback = do
-  ComponentInfo {..} <- ask
+websocketProtocol socketId callback =
   withSink $ \sink -> do
-     getWebSocket _componentInfoId socketId <$> readIORef websocketConnections >>= \case
+     getWebSocket socketId <$> readIORef websocketConnections >>= \case
       Just socket -> do
         selected <- fromJSValUnchecked =<< socket ! ("protocol" :: MisoString)
         sink (callback (if selected == ("" :: MisoString) then Nothing else Just selected))
@@ -2341,54 +2328,34 @@ eventSourceCore core = do
     insertEventSource :: ComponentId -> EventSource -> Socket -> IO ()
     insertEventSource componentId_ (EventSource socketId) socket =
       atomicModifyIORef' eventSourceConnections $ \eventSources ->
-        (update eventSources, ())
-      where
-        update eventSources =
-          IM.unionWith IM.union eventSources
-            $ IM.singleton componentId_
-            $ IM.singleton socketId socket
+        (IM.insert socketId (componentId_, socket) eventSources, ())
 
     freshEventSource :: IO EventSource
     freshEventSource = EventSource <$>
       atomicModifyIORef' eventSourceConnectionIds (\x -> (x + 1, x))
 -----------------------------------------------------------------------------
 -- | <https://developer.mozilla.org/en-US/docs/Web/API/EventSource/close>
+--
+-- Any component holding the t'EventSource' can close it, not only the one that opened it.
 eventSourceClose :: EventSource -> Effect context props model action
-eventSourceClose socketId = do
-  ComponentInfo {..} <- ask
+eventSourceClose (EventSource socketId) =
   io_ $ do
     result <-
       atomicModifyIORef' eventSourceConnections $ \imap ->
-        dropEventSource _componentInfoId socketId imap =:
-          getEventSource _componentInfoId socketId imap
+        IM.delete socketId imap =: IM.lookup socketId imap
     case result of
       Nothing ->
         pure ()
-      Just socket ->
+      Just (_, socket) ->
         FFI.eventSourceClose socket
-  where
-    dropEventSource :: ComponentId -> EventSource -> EventSources -> EventSources
-    dropEventSource vcompId (EventSource eventSourceId) eventSources = do
-      case IM.lookup vcompId eventSources of
-        Nothing ->
-          eventSources
-        Just componentSockets ->
-          IM.insert vcompId (IM.delete eventSourceId componentSockets) eventSources
-
-    getEventSource :: ComponentId -> EventSource -> EventSources -> Maybe Socket
-    getEventSource vcompId (EventSource eventSourceId) =
-      IM.lookup eventSourceId <=< IM.lookup vcompId
 -----------------------------------------------------------------------------
+-- | Close the t'EventSource' connections a component opened (on unmount).
 finalizeEventSources :: ComponentId -> IO ()
 finalizeEventSources vcompId = do
-  mapM_ (mapM_ FFI.eventSourceClose . IM.elems) .
-    IM.lookup vcompId =<< readIORef eventSourceConnections
-  dropComponentEventSources
-    where
-      dropComponentEventSources :: IO ()
-      dropComponentEventSources =
-        atomicModifyIORef' eventSourceConnections $ \eventSources ->
-          (IM.delete vcompId eventSources, ())
+  owned <- atomicModifyIORef' eventSourceConnections $ \eventSources ->
+    let (mine, rest) = IM.partition ((== vcompId) . fst) eventSources
+    in (rest, mine)
+  mapM_ (FFI.eventSourceClose . snd) (IM.elems owned)
 -----------------------------------------------------------------------------
 -- | Payload is used as the potential source of data when working with t'EventSource'
 data Payload value
