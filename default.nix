@@ -67,6 +67,21 @@ rec {
       bundle = sample-app-native-mhs-bundle;
     };
 
+  # The Android host with the GHC-JS build of the conformance fixture, the
+  # counterpart of sample-app-native-mhs-android for the emulator test below.
+  sample-app-native-conformance-android =
+    import ./nix/android.nix {
+      inherit pkgs;
+      bundle = sample-app-native-conformance-bundle;
+    };
+
+  # Runs the conformance fixture on an emulator (or an attached device) and
+  # checks every probe; see sample-app-native/android/conformance-test.sh.
+  #   ./$(nix-build --no-out-link -A sample-app-native-android-conformance-test)/bin/conformance-test \
+  #     $(nix-build --no-out-link -A sample-app-native-mhs-android)
+  sample-app-native-android-conformance-test =
+    import ./nix/android-conformance-test.nix { inherit pkgs; };
+
   # One-command emulator smoke test: boots an x86_64 AVD (uses KVM), installs the
   # APK, and launches the gallery. Run: ./result/bin/run-test-emulator
   sample-app-native-android-emulator =

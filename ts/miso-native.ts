@@ -180,6 +180,11 @@ declare function callMain(args: string[]): void;
 
 if (onBTS()) {
   globalThis['lynx'] = lynx;
+  /* On the background thread Lynx also passes the bundle its own `console`,
+     which is not globalThis.console. Only the bundle's one reaches the device
+     log (Android logcat, tag `lynx`), so give Haskell's FFI (jsg "console") the
+     same one. On the main thread they are the same object. */
+  globalThis['console'] = console;
   globalThis['patches'] = [];
   bts();
 } else if (typeof Module === 'object' && typeof callMain === 'function') {

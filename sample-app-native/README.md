@@ -19,3 +19,16 @@ Both bundle derivations produce `main.lynx.bundle` and
 from the same derivation into `android/app/src/main/assets/`; the Gradle
 `preBuild` gate rejects a missing or mismatched pair. The HarmonyOS host reads
 them from `harmony/entry/src/main/resources/rawfile/`, see `harmony/README.md`.
+
+Each conformance probe logs a `conformance: ...` line, and
+`android/conformance-test.sh` runs the fixture on an Android emulator (or an
+attached device), taps every probe and checks those lines and the screen. CI
+runs it for the GHC-JS and MicroHs builds. Locally:
+
+```
+./$(nix-build --no-out-link -A sample-app-native-android-conformance-test)/bin/conformance-test \
+  $(nix-build --no-out-link -A sample-app-native-mhs-android)
+```
+
+Use `sample-app-native-conformance-android` for the GHC-JS build. Without an
+attached device the test boots a headless emulator, which needs KVM.

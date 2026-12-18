@@ -442,6 +442,66 @@ jobs:
        working-directory: sample-app-native/android
        run: ./gradlew :app:assembleDebug --no-daemon
 
+  # Runs the conformance fixture (sample-app-native/Conformance.hs), built by
+  # GHC-JS and by MicroHs, on an Android emulator, and checks every probe
+  # through the app's log and the screen: see
+  # sample-app-native/android/conformance-test.sh. The emulator runs headless
+  # with KVM. The cache push skips the emulator and system image, which come
+  # from Google's servers on each run.
+  test-android:
+    runs-on: ubuntu-latest
+    needs: [build-bundle, build-bundle-mhs]
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: ghc-js
+            bundle_job: build-bundle
+            apk: sample-app-native-conformance-android
+          - compiler: mhs
+            bundle_job: build-bundle-mhs
+            apk: sample-app-native-mhs-android
+    steps:
+     # As in build-ios/build-android: this entry stops if its bundle job failed.
+     - name: Bundle job succeeded
+       if: ${{ needs[matrix.bundle_job].result != 'success' }}
+       run: |
+         echo "${{ matrix.bundle_job }} did not succeed."
+         exit 1
+     - uses: actions/checkout@v7.0.1
+     - uses: cachix/install-nix-action@v31.11.1
+       with:
+         extra_nix_config: |
+           experimental-features = nix-command flakes
+     - uses: cachix/cachix-action@v17
+       with:
+         name: haskell-miso-cachix
+         authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+         pushFilter: '(system-image|android-sdk-emulator)'
+
+     - name: Enable KVM
+       run: |
+         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+         sudo udevadm control --reload-rules
+         sudo udevadm trigger --name-match=kvm
+
+     - name: Conformance APK and test (nix)
+       run: |
+         nix-build -A ${{ matrix.apk }} -o apk
+         nix-build -A sample-app-native-android-conformance-test -o conformance-test
+
+     - name: Run the conformance fixture on the emulator
+       run: ./conformance-test/bin/conformance-test apk conformance-out
+
+     - name: Upload screenshots and device log
+       if: ${{ !cancelled() }}
+       uses: actions/upload-artifact@v7.0.1
+       with:
+         name: conformance-android-${{ matrix.compiler }}
+         path: conformance-out
+         if-no-files-found: warn
+
   # HarmonyOS host (sample-app-native/harmony), for both bundles like iOS and
   # Android. ErBWs/setup-ohos installs Huawei's HarmonyOS command-line tools
   # (ohpm, hvigorw) from the ErBWs/ohos-sdk releases; the action is pinned to
