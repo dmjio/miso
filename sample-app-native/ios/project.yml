@@ -25,3 +25,20 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ENABLE_BITCODE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # A shared scheme whose test action is MisoLynxUITests.
+    scheme:
+      testTargets:
+        - MisoLynxUITests
+  # Taps the app for conformance-test.sh, which simctl cannot do; see
+  # UITests/TapServer.m.
+  MisoLynxUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: MisoLynx
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.dmj.MisoLynxUITests
+        GENERATE_INFOPLIST_FILE: YES
