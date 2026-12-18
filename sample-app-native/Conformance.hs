@@ -11,6 +11,10 @@
 -- | Deterministic dual-thread conformance fixture using only Lynx core
 -- @<view>@ and @<text>@ elements. Optional gallery behaviors must not be able
 -- to truncate the tree before IFR, BTS, MTS, churn, or lifecycle probes run.
+--
+-- Every probe also writes a @conformance: ...@ line with @console.log@, which
+-- Lynx copies to the device log, so that @android/conformance-test.sh@ can
+-- check the state after each tap.
 module Main where
 -----------------------------------------------------------------------------
 import           GHC.Generics (Generic)
@@ -27,7 +31,8 @@ import qualified Miso.Native.Element.View.Event as VE
 import           Miso.Native.MainThread (setStyleProperty)
 -----------------------------------------------------------------------------
 data Action
-  = IncrementBTS
+  = Boot
+  | IncrementBTS
   | ToggleDynamic
   | PaintMTS DOMRef
   | ReadMTS DOMRef Int
@@ -49,6 +54,7 @@ data Model = Model
 -- generic ToJSON/FromJSON defaults do not work there; these give the same
 -- information by hand.
 instance ToJSON Action where
+  toJSON Boot          = object [ "tag" .= ("Boot" :: MisoString) ]
   toJSON IncrementBTS  = object [ "tag" .= ("IncrementBTS" :: MisoString) ]
   toJSON ToggleDynamic = object [ "tag" .= ("ToggleDynamic" :: MisoString) ]
   toJSON (PaintMTS r)  = object [ "tag" .= ("PaintMTS" :: MisoString), "ref" .= r ]
@@ -57,6 +63,7 @@ instance FromJSON Action where
   parseJSON = withObject "Action" $ \o -> do
     tag <- o .: "tag"
     case (tag :: MisoString) of
+      "Boot"          -> pure Boot
       "IncrementBTS"  -> pure IncrementBTS
       "ToggleDynamic" -> pure ToggleDynamic
       "PaintMTS"      -> PaintMTS <$> o .: "ref"
@@ -76,7 +83,7 @@ main =
     (static (mountStatic probeComponent))
 
 probeComponent :: Component () () Model Action
-probeComponent = component initialModel updateModel viewModel
+probeComponent = (component initialModel updateModel viewModel) { mount = Just Boot }
   where
     initialModel = Model
       { probeCount = 0
@@ -86,23 +93,41 @@ probeComponent = component initialModel updateModel viewModel
 
 updateModel :: Action -> Effect () () Model Action
 updateModel = \case
-  IncrementBTS ->
+  Boot ->
+    logStatus
+  IncrementBTS -> do
     modify $ \m -> m
       { probeCount = probeCount m + 1
       , lastEvent = "bts: increment"
       }
-  ToggleDynamic ->
+    logStatus
+  ToggleDynamic -> do
     modify $ \m -> m
       { dynamicVisible = not (dynamicVisible m)
       , lastEvent = "bts: toggle dynamic"
       }
-  PaintMTS domRef ->
+    logStatus
+  PaintMTS domRef -> do
     io_ (setStyleProperty domRef "background-color" "#f59e0b")
-  ReadMTS domRef n ->
+    io_ (consoleLog "conformance: mts paint")
+  ReadMTS domRef n -> do
     io_ (setStyleProperty domRef "opacity" (opacityForCount n))
+    io_ (consoleLog ("conformance: mts read count=" <> ms (show n)))
+
+logStatus :: Effect () () Model Action
+logStatus = do
+  m <- get
+  io_ (consoleLog ("conformance: " <> statusLine m))
+
+statusLine :: Model -> MisoString
+statusLine Model{..} = ms
+  ( "count=" <> show probeCount
+ <> " dynamic=" <> show dynamicVisible
+ <> " last=" <> fromMisoString lastEvent
+  )
 
 viewModel :: Model -> View () () Model Action
-viewModel Model{..} =
+viewModel m@Model{..} =
   view_
     [ id_ "probe-root"
     , CSS.style_
@@ -134,12 +159,7 @@ viewModel Model{..} =
         , CSS.marginBottom "12px"
         ]
       ]
-      [ text (ms
-          ( "count=" <> show probeCount
-         <> " dynamic=" <> show dynamicVisible
-         <> " last=" <> fromMisoString lastEvent
-          ))
-      ]
+      [ text (statusLine m) ]
     , btsIncrementButton
     , dynamicSection dynamicVisible
     , mtsPaintSection
@@ -314,12 +334,21 @@ childComponent :: Component () ChildProps ChildModel ChildAction
 childComponent = component (ChildModel 0) childUpdate childView
 
 childUpdate :: ChildAction -> Effect () ChildProps ChildModel ChildAction
-childUpdate IncrementChild =
+childUpdate IncrementChild = do
   modify $ \m -> m { childCount = childCount m + 1 }
+  m <- get
+  p <- getProps
+  io_ (consoleLog ("conformance: child " <> childStatus p m))
+
+childStatus :: ChildProps -> ChildModel -> MisoString
+childStatus ChildProps{..} ChildModel{..} = ms
+  ( "parentCount=" <> show parentCount
+ <> " childCount=" <> show childCount
+  )
 
 childView :: ChildModel -> View () ChildProps ChildModel ChildAction
-childView ChildModel{..} =
-  withProps $ \ChildProps{..} ->
+childView m =
+  withProps $ \p ->
   view_
     [ id_ "child-button"
     , VE.onTap IncrementChild
@@ -334,11 +363,7 @@ childView ChildModel{..} =
         , lineHeight
         ]
       ]
-      [ text (ms
-          ( "tap child: parentCount=" <> show parentCount
-         <> " childCount=" <> show childCount
-          ))
-      ]
+      [ text ("tap child: " <> childStatus p m) ]
     ]
 
 childSection :: Int -> View () () Model Action
