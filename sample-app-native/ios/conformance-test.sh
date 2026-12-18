@@ -96,11 +96,10 @@ expect() {
 # Prints "screen WIDTH HEIGHT" and "name top bottom" for every probe color
 # found on the screen: the longest run of rows with that color in a column at
 # 10% of the width, which is inside the panels and left of their labels.
-# The screenshot is converted to sRGB first, as the probes' colors are sRGB.
+# simctl's screenshots are sRGB, like the probes' colors.
 bands() {
   screenshot "$shots/screen.png"
-  sips -s format bmp --matchTo '/System/Library/ColorSync/Profiles/sRGB Profile.icc' \
-    "$shots/screen.png" --out "$shots/screen.bmp" >/dev/null
+  sips -s format bmp "$shots/screen.png" --out "$shots/screen.bmp" >/dev/null
   python3 - "$shots/screen.bmp" "$out/column.txt" <<'PY'
 import struct, sys
 d = open(sys.argv[1], 'rb').read()
