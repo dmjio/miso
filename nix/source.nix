@@ -71,13 +71,13 @@ in
   };
 
   # MicroHs (mhs) with the JSVal / JavaScript FFI, browser targets and
-  # js-sources support (augustss/MicroHs v0.18.0.1), plus the
+  # js-sources support (augustss/MicroHs v0.18.2.0, with StaticPtr), plus the
   # packages miso needs when built with mhs.  See nix/mhs/default.nix.
   microhs = fetchFromGitHub {
     owner = "augustss";
     repo = "MicroHs";
-    rev = "1a78d0e60dd7024967ac6a266870a69c7614a03b";
-    hash = "sha256-ujROf6FcC3m0xGSGxw1Mg/W3hBtsKD5WEROTeO/Gjeg=";
+    rev = "db80923071a89e1e7bea992425fbbe06bd3b91d8";
+    hash = "sha256-oNuqTI5cRzY64m96do9aXTNxjaSgJEHBbcBGlhC2v5s=";
   };
   mhs-ghc-compat = fetchFromGitHub {
     owner = "augustss";
