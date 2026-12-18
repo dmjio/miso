@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "miso-native Lynx host"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Renders main.lynx.bundle"
+    },
+    {
+      "name": "app_name",
+      "value": "Miso Native"
+    },
+    {
+      "name": "network",
+      "value": "Request network"
+    }
+  ]
+}

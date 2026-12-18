@@ -17,4 +17,5 @@ truncate the tree before these runtime invariants execute.
 Both bundle derivations produce `main.lynx.bundle` and
 `main.lynx.bundle.sha256`. To run either with the Android host, copy both files
 from the same derivation into `android/app/src/main/assets/`; the Gradle
-`preBuild` gate rejects a missing or mismatched pair.
+`preBuild` gate rejects a missing or mismatched pair. The HarmonyOS host reads
+them from `harmony/entry/src/main/resources/rawfile/`, see `harmony/README.md`.
