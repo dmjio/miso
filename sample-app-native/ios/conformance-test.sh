@@ -13,8 +13,8 @@
 #
 # It creates a simulator (an iPhone on the newest iOS runtime installed),
 # boots it, and deletes it at the end. simctl cannot tap, so the
-# MisoLynxUITests runner (UITests/TapServer.m) runs next to the app and taps
-# where this script asks.
+# MisoLynxUITests runner (UITests/TapServer.m) launches the app and taps where
+# this script asks.
 set -euo pipefail
 
 products=${1:?usage: conformance-test.sh PRODUCTS [OUT_DIR]}
@@ -29,7 +29,6 @@ fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
-bundle_id=io.dmj.MisoLynx
 log="$out/simulator.log"
 taps=$(mktemp -d)
 shots=$(mktemp -d)
@@ -228,13 +227,11 @@ xcrun simctl spawn "$udid" log stream --level debug --style compact \
   --predicate 'process == "MisoLynx"' > "$log" 2>&1 &
 log_pid=$!
 
-echo "Starting the tap server"
+echo "Starting the tap server, which launches the app"
 TEST_RUNNER_CONFORMANCE_TAPS="$taps" xcodebuild test-without-building \
   -xctestrun "$xctestrun" -destination "id=$udid" > "$out/xcodebuild.log" 2>&1 &
 server_pid=$!
-wait_for "$taps/ready" 300 "the tap server did not start in 5 minutes"
-
-xcrun simctl launch "$udid" "$bundle_id" > /dev/null
+wait_for "$taps/ready" 300 "the tap server did not start the app in 5 minutes"
 
 # The component mounts on both threads; the background thread's line means
 # that taps are handled.

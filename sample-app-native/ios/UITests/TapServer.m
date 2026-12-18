@@ -1,8 +1,9 @@
-// Taps the running MisoLynx app where ../conformance-test.sh asks, because
+// Launches the MisoLynx app and taps it where ../conformance-test.sh asks, as
 // simctl cannot tap. The script passes a directory in CONFORMANCE_TAPS (as
 // TEST_RUNNER_CONFORMANCE_TAPS to xcodebuild) and, for each tap, writes a file
 // 1, 2, ... there holding "X Y", fractions of the screen's width and height,
-// or "stop". The test answers each tap with 1.done, 2.done, ...
+// or "stop". The test launches the app, writes "ready", and answers each tap
+// with 1.done, 2.done, ...
 #import <XCTest/XCTest.h>
 
 @interface TapServer : XCTestCase
@@ -16,8 +17,10 @@
     XCTFail(@"CONFORMANCE_TAPS is not set");
     return;
   }
-  // The script launches the app itself; this only attaches to it.
+  // XCUITest only taps an app it launched itself (one simctl launched counts as
+  // not running).
   XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"io.dmj.MisoLynx"];
+  [app launch];
   NSFileManager *files = NSFileManager.defaultManager;
   [files createFileAtPath:[dir stringByAppendingPathComponent:@"ready"] contents:nil attributes:nil];
   for (NSUInteger n = 1;; n++) {
