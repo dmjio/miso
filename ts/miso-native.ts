@@ -172,10 +172,38 @@ globalThis['invokeExec'] = function
        .exec();
 };
 
+/* emscripten's Module object and callMain, when this file is a --pre-js of a
+   program whose main is C, i.e. a MicroHs program (mhs -tlynx). GHC-JS output
+   also has a Module (for C sources) but no callMain. */
+declare var Module: any;
+declare function callMain(args: string[]): void;
+
 if (onBTS()) {
   globalThis['lynx'] = lynx;
   globalThis['patches'] = [];
   bts();
+} else if (typeof Module === 'object' && typeof callMain === 'function') {
+  /* MicroHs: emscripten would run Haskell's main as soon as its runtime is up,
+     before Lynx calls renderPage (so before globalThis.runtime exists). On the
+     main thread, start main once both have happened, and only once (a later
+     renderPage still runs mts()). Another --pre-js may also have set
+     onRuntimeInitialized, so it is chained, not replaced. */
+  let pageReady = false, runtimeReady = false, started = false;
+  const start = () => {
+    if (pageReady && runtimeReady && !started) {
+      started = true;
+      callMain([]);
+    }
+  };
+  Module['noInitialRun'] = true;
+  const ready = Module['onRuntimeInitialized'];
+  Module['onRuntimeInitialized'] = () => {
+    if (typeof ready === 'function') ready();
+    runtimeReady = true;
+    start();
+  };
+  globalThis['renderPage'] = () => { mts(); pageReady = true; start(); };
+  globalThis['runWorklet'] = (worklet, params) => worklet(params);
 } else {
   globalThis['renderPage'] = () => mts();
   globalThis['runWorklet'] = (worklet, params) => worklet(params);

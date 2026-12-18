@@ -1,4 +1,5 @@
 -----------------------------------------------------------------------------
+{-# LANGUAGE CPP                #-}
 {-# LANGUAGE DeriveAnyClass     #-}
 {-# LANGUAGE DeriveGeneric      #-}
 {-# LANGUAGE DerivingStrategies #-}
@@ -16,7 +17,11 @@ import           GHC.Generics (Generic)
 import           Miso hiding (text_)
 import qualified Miso.CSS as CSS
 import           Miso.Html.Property (id_)
+#ifdef __MHS__
+import           Miso.JSON (FromJSON (..), ToJSON (..), object, withObject, (.:), (.=))
+#else
 import           Miso.JSON (FromJSON, ToJSON)
+#endif
 import           Miso.Native
 import qualified Miso.Native.Element.View.Event as VE
 import           Miso.Native.MainThread (setStyleProperty)
@@ -27,14 +32,43 @@ data Action
   | PaintMTS DOMRef
   | ReadMTS DOMRef Int
   deriving stock (Generic)
+#ifndef __MHS__
   deriving anyclass (ToJSON, FromJSON)
+#endif
 
 data Model = Model
   { probeCount     :: Int
   , dynamicVisible :: Bool
   , lastEvent      :: MisoString
   } deriving stock (Eq, Generic)
+#ifndef __MHS__
     deriving anyclass (ToJSON, FromJSON)
+#endif
+#ifdef __MHS__
+-- MicroHs has no Generic metadata (field and constructor names), so the
+-- generic ToJSON/FromJSON defaults do not work there; these give the same
+-- information by hand.
+instance ToJSON Action where
+  toJSON IncrementBTS  = object [ "tag" .= ("IncrementBTS" :: MisoString) ]
+  toJSON ToggleDynamic = object [ "tag" .= ("ToggleDynamic" :: MisoString) ]
+  toJSON (PaintMTS r)  = object [ "tag" .= ("PaintMTS" :: MisoString), "ref" .= r ]
+  toJSON (ReadMTS r n) = object [ "tag" .= ("ReadMTS" :: MisoString), "ref" .= r, "n" .= n ]
+instance FromJSON Action where
+  parseJSON = withObject "Action" $ \o -> do
+    tag <- o .: "tag"
+    case (tag :: MisoString) of
+      "IncrementBTS"  -> pure IncrementBTS
+      "ToggleDynamic" -> pure ToggleDynamic
+      "PaintMTS"      -> PaintMTS <$> o .: "ref"
+      "ReadMTS"       -> ReadMTS <$> o .: "ref" <*> o .: "n"
+      _               -> fail "Action: unknown tag"
+instance ToJSON Model where
+  toJSON Model {..} = object
+    [ "probeCount" .= probeCount, "dynamicVisible" .= dynamicVisible, "lastEvent" .= lastEvent ]
+instance FromJSON Model where
+  parseJSON = withObject "Model" $ \o ->
+    Model <$> o .: "probeCount" <*> o .: "dynamicVisible" <*> o .: "lastEvent"
+#endif
 -----------------------------------------------------------------------------
 main :: IO ()
 main =
@@ -240,16 +274,41 @@ label value =
 data ChildProps = ChildProps
   { parentCount :: Int
   } deriving stock (Eq, Generic)
+#ifndef __MHS__
     deriving anyclass (ToJSON, FromJSON)
+#endif
 
 data ChildModel = ChildModel
   { childCount :: Int
   } deriving stock (Eq, Generic)
+#ifndef __MHS__
     deriving anyclass (ToJSON, FromJSON)
+#endif
 
 data ChildAction = IncrementChild
   deriving stock (Generic)
+#ifndef __MHS__
   deriving anyclass (ToJSON, FromJSON)
+#endif
+
+#ifdef __MHS__
+instance ToJSON ChildProps where
+  toJSON ChildProps {..} = object [ "parentCount" .= parentCount ]
+instance FromJSON ChildProps where
+  parseJSON = withObject "ChildProps" $ \o -> ChildProps <$> o .: "parentCount"
+instance ToJSON ChildModel where
+  toJSON ChildModel {..} = object [ "childCount" .= childCount ]
+instance FromJSON ChildModel where
+  parseJSON = withObject "ChildModel" $ \o -> ChildModel <$> o .: "childCount"
+instance ToJSON ChildAction where
+  toJSON IncrementChild = object [ "tag" .= ("IncrementChild" :: MisoString) ]
+instance FromJSON ChildAction where
+  parseJSON = withObject "ChildAction" $ \o -> do
+    tag <- o .: "tag"
+    case (tag :: MisoString) of
+      "IncrementChild" -> pure IncrementChild
+      _                -> fail "ChildAction: unknown tag"
+#endif
 
 childComponent :: Component () ChildProps ChildModel ChildAction
 childComponent = component (ChildModel 0) childUpdate childView

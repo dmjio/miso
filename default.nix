@@ -41,6 +41,16 @@ rec {
       styles = ./sample-app-native/conformance.css;
     };
 
+  # The same conformance fixture compiled by MicroHs instead of GHC-JS
+  # (pkgs.sample-app-native-mhs, see nix/mhs/default.nix).
+  sample-app-native-mhs-bundle =
+    pkgs.mkLynxBundle {
+      name = "sample-app-native-mhs-bundle";
+      jsDrv = pkgs.sample-app-native-mhs;
+      exeName = "app-native-conformance";
+      styles = ./sample-app-native/conformance.css;
+    };
+
   # Android host APK (Kotlin + Lynx SDK), built reproducibly via nixpkgs
   # androidenv + the gradle mitm-cache dep fetcher. Embeds the freshly built
   # sample-app-native-bundle in assets. See nix/android.nix.
@@ -48,6 +58,13 @@ rec {
     import ./nix/android.nix {
       inherit pkgs;
       bundle = sample-app-native-bundle;
+    };
+
+  # The Android host with the MicroHs-built bundle.
+  sample-app-native-mhs-android =
+    import ./nix/android.nix {
+      inherit pkgs;
+      bundle = sample-app-native-mhs-bundle;
     };
 
   # One-command emulator smoke test: boots an x86_64 AVD (uses KVM), installs the
@@ -174,7 +191,7 @@ rec {
   # Same as playwright-wasm, but miso and the integration tests are built with
   # MicroHs (mhs), see nix/mhs/default.nix.  playwright-mhs uses the mhs
   # target browser (WebAssembly), playwright-mhs-js browser_js (JavaScript).
-  inherit (pkgs) microhs microhs-packages miso-mhs sample-app-mhs-bundle miso-tests-mhs-bundle miso-tests-mhs-js-bundle;
+  inherit (pkgs) microhs microhs-packages miso-mhs miso-native-mhs sample-app-native-mhs sample-app-mhs-bundle miso-tests-mhs-bundle miso-tests-mhs-js-bundle;
   playwright-mhs = pkgs.writeScriptBin "playwright" ''
     #!${pkgs.stdenv.shell}
     export PLAYWRIGHT_BROWSERS_PATH=${pkgs.playwright-driver.browsers}
