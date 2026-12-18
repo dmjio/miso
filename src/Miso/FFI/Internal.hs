@@ -79,7 +79,7 @@
 --   'eventSourceConnect', 'eventSourceClose'
 -- * __Navigator__: 'getUserMedia', 'copyClipboard', 'geolocation', 'isOnLine'
 -- * __Types__: t'Image', t'Date', t'Blob', t'File', t'FormData',
---   t'ArrayBuffer', t'Uint8Array', t'FileReader', t'URLSearchParams', t'Event'
+--   t'ArrayBuffer', t'Uint8Array' (and the other typed arrays), t'FileReader', t'URLSearchParams', t'Event'
 -- * __Randomness__: 'splitmix32', 'mathRandom', 'getRandomValue'
 --
 -- = See also
@@ -192,6 +192,16 @@ module Miso.FFI.Internal
    , File (..)
    -- * Uint8Array
    , Uint8Array (..)
+   , Int8Array (..)
+   , Uint8ClampedArray (..)
+   , Int16Array (..)
+   , Uint16Array (..)
+   , Int32Array (..)
+   , Uint32Array (..)
+   , Float32Array (..)
+   , Float64Array (..)
+   , BigInt64Array (..)
+   , BigUint64Array (..)
    -- * ArrayBuffer
    , ArrayBuffer (..)
    -- * Navigator
@@ -1205,6 +1215,106 @@ newtype Uint8Array = Uint8Array JSVal
 -----------------------------------------------------------------------------
 instance FromJSVal Uint8Array where
   fromJSVal = pure . pure . Uint8Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Int8Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Int8Array)
+--
+-- @since 1.16.0.0
+newtype Int8Array = Int8Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Int8Array where
+  fromJSVal = pure . pure . Int8Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Uint8ClampedArray](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8ClampedArray)
+--
+-- @since 1.16.0.0
+newtype Uint8ClampedArray = Uint8ClampedArray JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Uint8ClampedArray where
+  fromJSVal = pure . pure . Uint8ClampedArray
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Int16Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Int16Array)
+--
+-- @since 1.16.0.0
+newtype Int16Array = Int16Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Int16Array where
+  fromJSVal = pure . pure . Int16Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Uint16Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint16Array)
+--
+-- @since 1.16.0.0
+newtype Uint16Array = Uint16Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Uint16Array where
+  fromJSVal = pure . pure . Uint16Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Int32Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Int32Array)
+--
+-- @since 1.16.0.0
+newtype Int32Array = Int32Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Int32Array where
+  fromJSVal = pure . pure . Int32Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Uint32Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint32Array)
+--
+-- @since 1.16.0.0
+newtype Uint32Array = Uint32Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Uint32Array where
+  fromJSVal = pure . pure . Uint32Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Float32Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Float32Array)
+--
+-- @since 1.16.0.0
+newtype Float32Array = Float32Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Float32Array where
+  fromJSVal = pure . pure . Float32Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [Float64Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Float64Array)
+--
+-- @since 1.16.0.0
+newtype Float64Array = Float64Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal Float64Array where
+  fromJSVal = pure . pure . Float64Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [BigInt64Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt64Array)
+--
+-- @since 1.16.0.0
+newtype BigInt64Array = BigInt64Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal BigInt64Array where
+  fromJSVal = pure . pure . BigInt64Array
+  {-# INLINE fromJSVal #-}
+-----------------------------------------------------------------------------
+-- | [BigUint64Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigUint64Array)
+--
+-- @since 1.16.0.0
+newtype BigUint64Array = BigUint64Array JSVal
+  deriving ToJSVal
+-----------------------------------------------------------------------------
+instance FromJSVal BigUint64Array where
+  fromJSVal = pure . pure . BigUint64Array
   {-# INLINE fromJSVal #-}
 -----------------------------------------------------------------------------
 -- | [FileReader](https://developer.mozilla.org/en-US/docs/Web/API/FileReader)
