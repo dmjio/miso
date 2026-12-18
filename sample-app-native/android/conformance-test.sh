@@ -91,6 +91,24 @@ expect() {
   echo "ok: $1"
 }
 
+# A freshly booted emulator can still be applying configuration changes when
+# the app starts. Each one relaunches the activity, whose new LynxView loads
+# the app again from scratch. Wait until every load Lynx started has finished
+# and none has started for 5 seconds.
+settle() {
+  local deadline=$((SECONDS + 180)) last=-1 since=$SECONDS starts ends
+  while :; do
+    starts=$(grep -c 'App::LoadApp start' "$log" || true)
+    ends=$(grep -c 'App::LoadApp end' "$log" || true)
+    if [ "$starts" != "$last" ]; then last=$starts; since=$SECONDS; fi
+    if [ "$starts" -ge 1 ] && [ "$starts" = "$ends" ] && [ $((SECONDS - since)) -ge 5 ]; then break; fi
+    if [ -n "$(errors)" ]; then fail "Lynx reported an error while the app was loading"; fi
+    if [ "$SECONDS" -ge "$deadline" ]; then fail "the app did not finish loading ($starts started, $ends finished)"; fi
+    sleep 0.5
+  done
+  echo "ok: app loaded ($starts time(s))"
+}
+
 # Prints "name top bottom" for every probe color found on the screen: the
 # longest run of rows with that color in a column at 10% of the width, which
 # is inside the panels and left of their labels.
@@ -178,7 +196,8 @@ echo "Screen: $(adb shell wm size | awk '/size/ { s = $NF } END { print s }')"
 
 # The component mounts on both threads; the background thread's line means
 # that taps are handled.
-expect "conformance: count=0 dynamic=True last=boot" 180
+settle
+expect "conformance: count=0 dynamic=True last=boot"
 expect "[main-thread.js] conformance: count=0 dynamic=True last=boot"
 expect_screen has child "first paint shows every probe"
 bands > "$out/boot-bands.txt"
