@@ -13,6 +13,7 @@
 {-# LANGUAGE DerivingStrategies         #-}
 {-# LANGUAGE ScopedTypeVariables        #-}
 {-# LANGUAGE DuplicateRecordFields      #-}
+{-# LANGUAGE ExistentialQuantification  #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
 -----------------------------------------------------------------------------
 {-# OPTIONS_GHC -fno-warn-orphans       #-}
@@ -171,7 +172,7 @@ import           GHC.Fingerprint (Fingerprint(..))
 import           Numeric (readHex)
 import           GHC.StaticPtr (StaticKey, staticKey, deRefStaticPtr)
 #ifdef NATIVE
-import           GHC.StaticPtr (unsafeLookupStaticPtr)
+import           GHC.StaticPtr (StaticPtr, unsafeLookupStaticPtr)
 #endif
 #ifdef __MHS__
 import           Prelude hiding (setField, (.), mapM, mapM_, sequence, sequence_, null, length, elem, notElem, sum, product, maximum, minimum, foldr, foldl, foldr1, foldl1, concat, concatMap, and, or, any, all)
@@ -2444,6 +2445,13 @@ initComponent events hydrate live initialContext comp_@Component {..} key props 
         atomicWriteIORef schedulerThread =<< forkIO (scheduler proxy)
 ----------------------------------------------------------------------------
 #ifdef NATIVE
+-- | A t'SomeStaticComponent' found by its 'StaticKey'. Nothing at the lookup
+-- says what its @props@ are; matching on this gives them a type of their own,
+-- which the pattern signatures below can then name. (Left as an unknown type
+-- they stop MicroHs from using the dictionaries in t'SomeStaticComponent'.)
+data StaticComponentPtr context
+  = forall props . StaticComponentPtr (StaticPtr (SomeStaticComponent props context))
+----------------------------------------------------------------------------
 -- | Used for bidirectional cross-thread communication.
 effectListener :: forall context jsval . (Eq context, ToJSVal jsval) => Proxy context -> jsval -> IO ()
 effectListener Proxy jsval = void $ do
@@ -2456,10 +2464,10 @@ effectListener Proxy jsval = void $ do
       case effectStaticKey of
         Nothing -> FFI.consoleError "[effectListener]: must use 'static' keyword when mounting Component w/ native"
         Just key_ -> do
-          unsafeLookupStaticPtr key_ >>= \case
+          fmap StaticComponentPtr <$> unsafeLookupStaticPtr key_ >>= \case
             Nothing ->
               FFI.consoleError "[effectListener]: staticPtr NOT found for effectStaticKey"
-            Just ptr ->
+            Just (StaticComponentPtr ptr) ->
               -- The t'SomeStaticComponent' carries the child's dictionaries, so the
               -- @action@ type (and its 'FromJSON') is in scope from the key alone.
               case deRefStaticPtr ptr of
@@ -2582,10 +2590,10 @@ componentListener contextRef live (BTS ctx) = void $ do
             dispatchEvent ctx "Miso.components"
               (COMPONENT READY_ACK Nothing minBound minBound Nothing Nothing)
           _ ->
-            unsafeLookupStaticPtr key_ >>= \case
+            fmap StaticComponentPtr <$> unsafeLookupStaticPtr key_ >>= \case
               Nothing ->
                 FFI.consoleError "[COMPONENT]: staticPtr NOT found for componentStaticKey"
-              Just ptr ->
+              Just (StaticComponentPtr ptr) ->
                 case deRefStaticPtr ptr of
                   SomeStaticComponent (comp_ :: Component context props model action) ->
                     case componentComponentType of
