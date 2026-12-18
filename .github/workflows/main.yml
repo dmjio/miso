@@ -236,8 +236,32 @@ jobs:
            bundle-artifact/main.lynx.bundle.sha256
          if-no-files-found: error
 
-     # The conformance fixture compiled by MicroHs (static pointers via
-     # augustss/MicroHs d3874124) instead of GHC-JS.
+  # The conformance fixture compiled by MicroHs (static pointers via
+  # augustss/MicroHs d3874124) instead of GHC-JS.  A job of its own, so that a
+  # MicroHs failure only fails the lynx-bundle-mhs entries of the iOS and
+  # Android jobs below, not the GHC-JS ones.
+  build-bundle-mhs:
+    runs-on: ubuntu-latest
+    steps:
+     - uses: actions/checkout@v7.0.1
+     - uses: cachix/install-nix-action@v31.11.1
+       with:
+         extra_nix_config: |
+           experimental-features = nix-command flakes
+     - uses: cachix/cachix-action@v17
+       with:
+         name: haskell-miso-cachix
+         authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+
+     - name: Nix channel update
+       run: nix-channel --update
+
+     - name: Bun install
+       run: nix-env -iA bun -f . && bun install
+
+     - name: Bun build js
+       run: bun run js
+
      - name: Sample app native bundle (MicroHs)
        run: |
          nix-build -A sample-app-native-mhs-bundle -o result-mhs
@@ -303,13 +327,25 @@ jobs:
 
   build-ios:
     runs-on: macos-latest
-    needs: build-bundle
+    needs: [build-bundle, build-bundle-mhs]
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
         # GHC-JS (lynx-bundle) and MicroHs (lynx-bundle-mhs)
-        bundle: [lynx-bundle, lynx-bundle-mhs]
+        include:
+          - bundle: lynx-bundle
+            bundle_job: build-bundle
+          - bundle: lynx-bundle-mhs
+            bundle_job: build-bundle-mhs
     steps:
+     # Runs when either bundle job failed (!cancelled() above), so that the
+     # other bundle's entry still builds; this entry stops here if its own did.
+     - name: Bundle job succeeded
+       if: ${{ needs[matrix.bundle_job].result != 'success' }}
+       run: |
+         echo "${{ matrix.bundle_job }} did not succeed, so there is no ${{ matrix.bundle }} artifact."
+         exit 1
      - uses: actions/checkout@v7.0.1
 
      - name: Download Lynx bundle
@@ -344,16 +380,26 @@ jobs:
 
   build-android:
     runs-on: ubuntu-latest
-    needs: build-bundle
+    needs: [build-bundle, build-bundle-mhs]
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - bundle: lynx-bundle
+            bundle_job: build-bundle
             apk: sample-app-native-android
           - bundle: lynx-bundle-mhs
+            bundle_job: build-bundle-mhs
             apk: sample-app-native-mhs-android
     steps:
+     # Runs when either bundle job failed (!cancelled() above), so that the
+     # other bundle's entry still builds; this entry stops here if its own did.
+     - name: Bundle job succeeded
+       if: ${{ needs[matrix.bundle_job].result != 'success' }}
+       run: |
+         echo "${{ matrix.bundle_job }} did not succeed, so there is no ${{ matrix.bundle }} artifact."
+         exit 1
      - uses: actions/checkout@v7.0.1
      - uses: actions/setup-java@v6.0.1
        with:
