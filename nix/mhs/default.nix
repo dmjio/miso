@@ -45,6 +45,21 @@ rec {
       for b in mhs mcabal; do ln -s ../lib/mcabal/bin/$b $out/bin/$b; done
       # mhs runs cpphs from the libexec directory next to its bin directory
       ln -s lib/mcabal/libexec $out/libexec
+      # A target for LynxJS (miso -fnative, see sample-app-native-mhs):
+      # browser_js without a browser.  Lynx runs the bundle in its own
+      # JavaScript engines, so ENVIRONMENT=shell, and the runtime has to
+      # stay up after main returns (no EXIT_RUNTIME).  callMain is exported
+      # because ts/miso-native.ts starts main itself, once Lynx has called
+      # renderPage.
+      cat >> $out/lib/mcabal/mhs-${version}/packages/MicroHs-${version}/data/mhs.conf <<'CONF'
+
+      [lynx]
+      cc = "emcc"
+      js = "--pre-js"
+      ccflags = "-O3 -sWASM=0 -sENVIRONMENT=shell -sEXPORTED_RUNTIME_METHODS=callMain,stringToNewUTF8,UTF8ToString,lengthBytesUTF8,stringToUTF8,HEAPU8,HEAP32,HEAPF64 -sALLOW_MEMORY_GROWTH -sTOTAL_STACK=5MB -sSINGLE_FILE -DUSE_SYSTEM_RAW -Wno-address-of-packed-member -DHEAP_CELLS=4000000"
+      cclibs = "-lm"
+      conf = "unix"
+      CONF
       runHook postInstall
     '';
     passthru = { isMhs = true; };
@@ -103,6 +118,52 @@ rec {
       # -text: MisoString is Data.JSString, as on the other client backends
       # (wasm, GHCJS).  Flip to "text" for MisoString = Data.Text; both build.
       ${mcabal} -q -f"-template-haskell -aeson -native -production -ssr -benchmark -text" install
+      runHook postInstall
+    '';
+  };
+
+  # miso built with mhs and -fnative (LynxJS), installed as a package.
+  miso-native-mhs = super.stdenv.mkDerivation {
+    pname = "miso-native-mhs";
+    version = "1.15.0.0";
+    src = src.miso;
+    nativeBuildInputs = [ microhs ];
+    installPhase = ''
+      runHook preInstall
+      ${copyDB microhs-packages}
+      ${mcabal} -q -f"-template-haskell -aeson native -production -ssr -benchmark -text" install
+      runHook postInstall
+    '';
+  };
+
+  # sample-app-native's conformance app (Conformance.hs) built with mhs for
+  # Lynx (target lynx, see microhs above).  The output has the layout of a
+  # GHC-JS derivation, bin/<exe>.jsexe/all.js, which mkLynxBundle reads.
+  sample-app-native-mhs = super.stdenv.mkDerivation {
+    pname = "sample-app-native-mhs";
+    version = "0.1.0.0";
+    src = src.sample-app-native;
+    nativeBuildInputs = [ microhs super.emscripten ];
+    buildPhase = ''
+      runHook preBuild
+      export CABALDIR=$TMPDIR/mcabal
+      cp -r ${cabalDir miso-native-mhs} $CABALDIR
+      chmod -R u+w $CABALDIR
+      export HOME=$TMPDIR
+      export EM_CACHE=$TMPDIR/emcache
+      cp -r ${super.emscripten}/share/emscripten/cache $EM_CACHE
+      chmod -R u+w $EM_CACHE
+      # Conformance.hs is module Main, and mhs looks for Main in Main.hs
+      # (the gallery has that name here).
+      mkdir conformance
+      cp Conformance.hs conformance/Main.hs
+      (cd conformance && mhs -a$CABALDIR/mhs-${version} -XCPP -tlynx Main -o../all.js)
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out/bin/app-native-conformance.jsexe
+      cp all.js $out/bin/app-native-conformance.jsexe/all.js
       runHook postInstall
     '';
   };
