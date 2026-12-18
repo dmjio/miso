@@ -1,0 +1,20 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "HarmonyOS host for the miso-native Lynx bundle.",
+  "main": "",
+  "author": "",
+  "license": "BSD-3-Clause",
+  "devDependencies": {
+  },
+  "dependencies": {
+    "@ohos/imageknife": "3.2.6",
+    "@lynx/lynx": "4.0.3",
+    "@lynx/lynx_base": "4.0.3",
+    "@lynx/lynx_devtool": "4.0.3",
+    "@lynx/lynx_devtool_service": "4.0.3",
+    "@lynx/lynx_http_service": "4.0.3",
+    "@lynx/lynx_log_service": "4.0.3",
+    "@lynx/primjs": "4.0.0",
+  }
+}
