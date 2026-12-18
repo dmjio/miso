@@ -65,6 +65,22 @@ as you interact with each section.
   `App/ViewController.m` to `http://<your-mac-ip>:8080/main.lynx.bundle`. (ATS
   arbitrary loads is already enabled in `Info.plist` for local HTTP.)
 
+## Conformance test on the simulator
+
+`conformance-test.sh` runs the conformance fixture (`../Conformance.hs`) on a new
+iOS simulator, taps every probe and checks the `conformance: ...` lines the app
+logs and the screen, like `../android/conformance-test.sh`. simctl cannot tap,
+so the `MisoLynxUITests` target (`UITests/TapServer.m`) taps where the script
+asks. With a conformance bundle (e.g. `nix-build -A sample-app-native-mhs-bundle`)
+in `Resource/`, after step 3:
+
+```bash
+xcodebuild -workspace MisoLynx.xcworkspace -scheme MisoLynx -configuration Debug \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build-for-testing
+./conformance-test.sh DerivedData/Build/Products
+```
+
 ## Notes / caveats
 
 - Untested on-device by the author (developed on Linux); the Lynx API calls are

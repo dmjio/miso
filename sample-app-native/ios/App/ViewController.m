@@ -9,7 +9,7 @@
 // instead, use e.g. @"http://192.168.1.23:8080/main.lynx.bundle".
 static NSString* const kTemplateURL = @"main.lynx.bundle";
 
-@interface ViewController ()
+@interface ViewController () <LynxViewLifecycle>
 @property(nonatomic, strong) LynxView* lynxView;
 @end
 
@@ -38,6 +38,7 @@ static NSString* const kTemplateURL = @"main.lynx.bundle";
   lynxView.layoutHeightMode = LynxViewSizeModeExact;
   [self.view addSubview:lynxView];
   self.lynxView = lynxView;
+  [lynxView addLifecycleClient:self];
 
   [lynxView loadTemplateFromURL:kTemplateURL initData:nil];
 }
@@ -53,6 +54,16 @@ static NSString* const kTemplateURL = @"main.lynx.bundle";
   self.lynxView.preferredLayoutWidth = safeFrame.size.width;
   self.lynxView.preferredLayoutHeight = safeFrame.size.height;
   [self.lynxView triggerLayout];
+}
+
+// Errors Lynx reports (JS exceptions, console.error, failed loads) go to the
+// system log as one line each; ../conformance-test.sh fails on them.
+- (void)lynxView:(LynxView*)view didRecieveError:(NSError*)error {
+  NSString* text = [NSString stringWithFormat:@"%ld %@ %@", (long)error.code,
+                                              error.localizedDescription, error.userInfo];
+  text = [[text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]
+      componentsJoinedByString:@" "];
+  NSLog(@"MisoLynx: Lynx error %@", text);
 }
 
 @end

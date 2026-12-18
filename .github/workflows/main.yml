@@ -236,6 +236,24 @@ jobs:
            bundle-artifact/main.lynx.bundle.sha256
          if-no-files-found: error
 
+     # The conformance fixture built by GHC-JS, for test-ios (lynx-bundle above
+     # is the gallery).
+     - name: Conformance bundle
+       run: |
+         nix-build -A sample-app-native-conformance-bundle -o result-conformance
+         mkdir -p bundle-artifact-conformance
+         cp result-conformance/main.lynx.bundle bundle-artifact-conformance/main.lynx.bundle
+         cp result-conformance/main.lynx.bundle.sha256 bundle-artifact-conformance/main.lynx.bundle.sha256
+
+     - name: Upload conformance bundle
+       uses: actions/upload-artifact@v7.0.1
+       with:
+         name: lynx-bundle-conformance
+         path: |
+           bundle-artifact-conformance/main.lynx.bundle
+           bundle-artifact-conformance/main.lynx.bundle.sha256
+         if-no-files-found: error
+
   # The conformance fixture compiled by MicroHs (static pointers via
   # augustss/MicroHs d3874124) instead of GHC-JS.  A job of its own, so that a
   # MicroHs failure only fails the lynx-bundle-mhs entries of the iOS and
@@ -366,6 +384,7 @@ jobs:
          xcodegen generate
          pod install
 
+     # build-for-testing also builds MisoLynxUITests, which test-ios uses to tap.
      - name: (iOS) xcodebuild MisoLynx (simulator, no signing)
        working-directory: sample-app-native/ios
        run: |
@@ -375,8 +394,76 @@ jobs:
            -configuration Debug \
            -sdk iphonesimulator \
            -destination 'generic/platform=iOS Simulator' \
+           -derivedDataPath DerivedData \
            CODE_SIGNING_ALLOWED=NO \
-           build
+           build-for-testing
+
+     # A tarball, as artifacts do not keep the executables' file modes.
+     - name: Package the app and the UI test runner for test-ios
+       working-directory: sample-app-native/ios/DerivedData/Build/Products
+       run: |
+         tar -czf "$GITHUB_WORKSPACE/ios-build.tgz" \
+           Debug-iphonesimulator/MisoLynx.app \
+           Debug-iphonesimulator/MisoLynxUITests-Runner.app \
+           ./*.xctestrun
+
+     - name: Upload the app and the UI test runner
+       uses: actions/upload-artifact@v7.0.1
+       with:
+         name: ios-build-${{ matrix.bundle }}
+         path: ios-build.tgz
+         if-no-files-found: error
+
+  # Runs the conformance fixture on an iOS simulator, for each bundle, with the
+  # app build-ios made for it (see sample-app-native/ios/conformance-test.sh).
+  # The GHC-JS build carries the gallery, so its conformance bundle replaces
+  # the gallery in the app here.
+  test-ios:
+    runs-on: macos-latest
+    needs: build-ios
+    if: ${{ !cancelled() }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: ghc-js
+            build: lynx-bundle
+            bundle: lynx-bundle-conformance
+          - compiler: mhs
+            build: lynx-bundle-mhs
+            bundle: lynx-bundle-mhs
+    steps:
+     - uses: actions/checkout@v7.0.1
+
+     # Fails when this bundle's build-ios entry (or its bundle job) failed.
+     - name: Download the app and the UI test runner
+       uses: actions/download-artifact@v8.0.1
+       with:
+         name: ios-build-${{ matrix.build }}
+         path: ios-build
+
+     - name: Download the conformance bundle
+       uses: actions/download-artifact@v8.0.1
+       with:
+         name: ${{ matrix.bundle }}
+         path: conformance-bundle
+
+     - name: Put the conformance bundle in the app
+       run: |
+         tar -xzf ios-build/ios-build.tgz -C ios-build
+         cp conformance-bundle/main.lynx.bundle ios-build/Debug-iphonesimulator/MisoLynx.app/Resource/main.lynx.bundle
+
+     - name: Run the conformance fixture on the simulator
+       run: sample-app-native/ios/conformance-test.sh ios-build conformance-out
+
+     - name: Upload screenshots and logs
+       if: ${{ !cancelled() }}
+       uses: actions/upload-artifact@v7.0.1
+       with:
+         name: conformance-ios-${{ matrix.compiler }}
+         path: conformance-out
+         if-no-files-found: warn
 
   build-android:
     runs-on: ubuntu-latest
