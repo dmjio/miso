@@ -192,14 +192,39 @@ wait_for() {
   done
 }
 
+# Touches that have ended, and those that iOS cancelled. Lynx logs
+# touchesEnded when a tap goes through and touchesCancelled when iOS cancels
+# the touch, which it sometimes does to XCTest's taps on a loaded CI runner.
+touch_ends() {
+  grep -cE 'LynxTouchHandler: touches(Ended|Cancelled)' "$log" || true
+}
+cancelled_touches() {
+  grep -cF 'LynxTouchHandler: touchesCancelled' "$log" || true
+}
+
+# Taps probe NAME. A cancelled touch fired no tap and changed nothing, so it
+# taps again, up to 3 times. The caller's expect checks what the tap did.
 tap() {
-  local y
+  local y attempt ends cancels deadline
   y=$(center "$1")
   [ -n "$y" ] || screen_fail "no $1 probe on the screen"
-  tap_count=$((tap_count + 1))
-  awk -v y="$y" -v h="$height" 'BEGIN { printf "0.5 %.5f\n", y / h }' > "$taps/next"
-  mv "$taps/next" "$taps/$tap_count"
-  wait_for "$taps/$tap_count.done" 60 "the tap server did not tap $1"
+  for attempt in 1 2 3; do
+    ends=$(touch_ends)
+    cancels=$(cancelled_touches)
+    tap_count=$((tap_count + 1))
+    awk -v y="$y" -v h="$height" 'BEGIN { printf "0.5 %.5f\n", y / h }' > "$taps/next"
+    mv "$taps/next" "$taps/$tap_count"
+    wait_for "$taps/$tap_count.done" 60 "the tap server did not tap $1"
+    # If the touch's end never shows in the log, leave it to expect.
+    deadline=$((SECONDS + 15))
+    until [ "$(touch_ends)" -gt "$ends" ]; do
+      [ "$SECONDS" -lt "$deadline" ] || return 0
+      sleep 0.2
+    done
+    [ "$(cancelled_touches)" -gt "$cancels" ] || return 0
+    echo "iOS cancelled the tap on $1 (try $attempt)"
+  done
+  fail "iOS cancelled 3 taps on $1 in a row"
 }
 
 # A new iPhone on the newest iOS runtime.
