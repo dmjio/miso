@@ -65,3 +65,5 @@ nix build .#sample-app-native-lynxtron-conformance-bundle
 cd sample-app-native/desktop
 npm install && npm run conformance
 ```
+
+CI runs it on Linux, macOS and Windows (the `test-lynxtron` job).
