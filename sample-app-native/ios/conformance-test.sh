@@ -214,7 +214,9 @@ tap() {
     tap_count=$((tap_count + 1))
     awk -v y="$y" -v h="$height" 'BEGIN { printf "0.5 %.5f\n", y / h }' > "$taps/next"
     mv "$taps/next" "$taps/$tap_count"
-    wait_for "$taps/$tap_count.done" 60 "the tap server did not tap $1"
+    # On a slow runner XCTest can spend over a minute finding the app
+    # (about 30s per retry) before it taps, so allow 3 minutes.
+    wait_for "$taps/$tap_count.done" 180 "the tap server did not tap $1"
     # If the touch's end never shows in the log, leave it to expect.
     deadline=$((SECONDS + 15))
     until [ "$(touch_ends)" -gt "$ends" ]; do

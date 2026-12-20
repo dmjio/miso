@@ -99,6 +99,17 @@ const TIMEOUT_MS = 3 * 60 * 1000;
   // process died): fail now, rather than at the timeout.
   page.on('close', () => { if (!finishing) failWithBrowserLog(`${at()} ERROR: the page closed`); });
   browser.on('disconnected', () => { if (!finishing) failWithBrowserLog(`${at()} ERROR: the browser disconnected (its process exited)`); });
-  await page.goto('http://127.0.0.1:8080');
+  // http-server starts in the background just before this script, and on a
+  // slow runner it may not be listening yet: retry while the connection is
+  // refused, for up to 30s.
+  for (let tries = 1; ; tries++) {
+    try {
+      await page.goto('http://127.0.0.1:8080');
+      break;
+    } catch (e) {
+      if (tries >= 60 || !String(e).includes('ERR_CONNECTION_REFUSED')) throw e;
+      await new Promise((res) => setTimeout(res, 500));
+    }
+  }
 
 })();
