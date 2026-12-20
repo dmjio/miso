@@ -35,11 +35,11 @@ module Miso.Native.Module
   , getNativeModule
   ) where
 ----------------------------------------------------------------------------
-import           Control.Monad (void, unless)
+import           Control.Monad (void, unless, when)
 import           Control.Concurrent.MVar (newMVar, modifyMVar)
 ----------------------------------------------------------------------------
 import           Miso.DSL
-import           Miso.FFI (consoleError)
+import           Miso.FFI (consoleError, onBTS)
 import           Miso.JSON
   ( Value, FromJSON, fromJSON, Result(..), toJSVal_Value, fromJSVal_Value )
 import           Miso.String (MisoString, ms)
@@ -71,7 +71,9 @@ getNativeModule name = nativeModules ! name
 -- > callNativeModule "NativeLocalStorageModule" "setStorageItem"
 -- >   [ String "myKey", String "myValue" ]
 --
--- __N.B.__ must be run on the background thread (BTS).
+-- @NativeModules@ exists only on the background thread (BTS). On the main
+-- thread this does nothing, so an effect that runs on both threads (a @mount@
+-- action, say) makes the call once, from its background copy.
 callNativeModule
   :: MisoString
   -- ^ Module name
@@ -80,12 +82,11 @@ callNativeModule
   -> [Value]
   -- ^ Arguments
   -> IO ()
-callNativeModule name method args = do
+callNativeModule name method args = onBTS >>= \bts -> when bts $ do
   m      <- getNativeModule name
   undef  <- absent m
   -- A fire-and-forget call is otherwise silent: if the module isn't present
-  -- (e.g. run on the MTS, where @NativeModules@ doesn't exist), the call throws
-  -- and the failure vanishes. Surface it. Visible on device via
+  -- the call throws and the failure vanishes. Surface it. Visible on device via
   -- 'Miso.Native.FFI.enableDebugging'.
   if undef
     then consoleError ("callNativeModule: NativeModules." <> name <> " is undefined")
@@ -108,7 +109,9 @@ callNativeModule name method args = do
 --
 -- The callback is appended to @args@ automatically.
 --
--- __N.B.__ must be run on the background thread (BTS).
+-- @NativeModules@ exists only on the background thread (BTS). On the main
+-- thread this does nothing and the continuation never fires, as for
+-- 'callNativeModule'.
 callNativeModuleWith
   :: FromJSON result
   => MisoString
@@ -120,7 +123,7 @@ callNativeModuleWith
   -> (Either MisoString result -> IO ())
   -- ^ Continuation invoked at most once
   -> IO ()
-callNativeModuleWith name method args k = do
+callNativeModuleWith name method args k = onBTS >>= \bts -> when bts $ do
   -- Fire the continuation exactly once, from whichever path responds first: some
   -- Lynx native modules are callback-based (@method(args…, cb)@), others return
   -- the value synchronously (@method(args…) -> value@). We pass a callback AND
