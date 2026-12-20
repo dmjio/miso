@@ -121,6 +121,15 @@
             styles = ./sample-app-native/conformance.css;
           };
 
+          # Self-checking fixture for Miso.Native.Lynxtron; run it with
+          # sample-app-native/desktop/conformance.js.
+          sample-app-native-lynxtron-conformance-bundle = pkgs.mkLynxBundle {
+            name = "sample-app-native-lynxtron-conformance-bundle";
+            jsDrv = pkgs.pkgsCross.ghcjs.haskell.packages.ghcNative.sample-app-native;
+            exeName = "app-native-lynxtron-conformance";
+            styles = ./sample-app-native/conformance.css;
+          };
+
           # Util
           inherit (pkgs.haskell.packages.ghc9141)
             miso-from-html;

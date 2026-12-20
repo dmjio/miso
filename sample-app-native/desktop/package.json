@@ -5,10 +5,11 @@
   "description": "Lynxtron desktop host for the miso `app-native-lynxtron` bundle",
   "main": "main.js",
   "scripts": {
-    "start": "lynxtron ."
+    "start": "lynxtron .",
+    "conformance": "lynxtron conformance.js"
   },
   "devDependencies": {
-    "@lynx-js/lynxtron": "^0.0.15"
+    "@lynx-js/lynxtron": "0.0.34"
   },
   "trustedDependencies": [
     "@lynx-js/lynxtron"

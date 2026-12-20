@@ -55,3 +55,13 @@ npm start     # or: bun run start — loads ../../result/main.lynx.bundle
 `desktop/main.js` is the main process (`LynxWindow`, `lynxBridge.handle`,
 `sendGlobalEvent`); `desktop/preload.js` exposes Node functions to the card.
 Point `MISO_BUNDLE` at another bundle to host it instead.
+
+`app-native-lynxtron-conformance` is the same bridge tested unattended. The
+card probes every function of `Miso.Native.Lynxtron` on mount, including the
+failure paths, and `desktop/conformance.js` exits 0 when they all pass:
+
+```bash
+nix build .#sample-app-native-lynxtron-conformance-bundle
+cd sample-app-native/desktop
+npm install && npm run conformance
+```
