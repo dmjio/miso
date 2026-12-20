@@ -111,7 +111,7 @@ updateModel = \case
   FileChecked b ->
     modify $ \m -> m { fileState = if b then "package.json exists" else "package.json missing", lastError = "" }
 
-  -- card -> node, fire-and-forget (win.on('-lynx-message'))
+  -- card -> node, fire-and-forget (lynxBridge.on('log', ...))
   LogLine -> do
     n <- (+ 1) . sent <$> get
     modify $ \m -> m { sent = n }

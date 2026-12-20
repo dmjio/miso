@@ -1,6 +1,5 @@
 -----------------------------------------------------------------------------
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE ScopedTypeVariables #-}
 -----------------------------------------------------------------------------
 -- |
 -- Module      :  Miso.Native.Lynxtron
@@ -24,7 +23,7 @@
 -- +====================+===================================+====================================================+
 -- | card → node, reply | 'invokeNode'                      | @lynxBridge.handle(name, (ev, args) => result)@    |
 -- +--------------------+-----------------------------------+----------------------------------------------------+
--- | card → node, fire  | 'sendNode'                        | @win.on('-lynx-message', (name, args) => …)@       |
+-- | card → node, fire  | 'sendNode'                        | @lynxBridge.on(name, (args) => …)@                 |
 -- +--------------------+-----------------------------------+----------------------------------------------------+
 -- | node → card, event | 'nodeEventSub'                    | @win.sendGlobalEvent(name, payload)@               |
 -- +--------------------+-----------------------------------+----------------------------------------------------+
@@ -34,33 +33,45 @@
 -- The bridge lives on the BTS @NativeModules@ object, so — like everything in
 -- "Miso.Native.Module" — these are plain 'IO' actions that must run on the
 -- BTS: from the @update@ of a BTS handler (@event . static@), an 'Miso.Effect.io_',
--- or a background-thread subscription. 'nodeEventSub' guards itself with
--- 'onBTS'; the rest log to the console and no-op if the bridge is missing
--- (e.g. when the same bundle runs on a mobile host or the web).
+-- or a background-thread subscription. The subscriptions guard themselves with
+-- 'onBTS'. When the bridge is missing (e.g. the same bundle on a mobile host),
+-- 'invokeNode', 'callExposed' and their variants answer with 'Left', and
+-- 'sendNode' logs to the console and does nothing.
 --
--- @since 1.14.0.0
+-- Failures are reported as values because they cannot be caught: a JavaScript
+-- error raised through miso's FFI ends the Haskell thread it reaches.
+--
+-- @since 1.16.0.0
 ----------------------------------------------------------------------------
 module Miso.Native.Lynxtron
   ( -- * Card → Node
     invokeNode
+  , invokeNodeTimeout
   , sendNode
     -- * Node → Card
   , nodeEventSub
+  , nodeEventSubArgs
+    -- * Preload API
   , callExposed
   , callExposedWith
+  , callExposedRaw
+  , getExposed
     -- * Introspection
   , isLynxtron
   ) where
 ----------------------------------------------------------------------------
-import           Control.Exception (try, SomeException, displayException)
-import           Control.Monad (void, when)
+import           Control.Concurrent (forkIO, threadDelay)
+import           Control.Concurrent.MVar (newMVar, modifyMVar)
+import           Control.Exception (bracket)
+import           Data.Maybe (fromMaybe)
+import           Control.Monad (forever, unless, void, when)
 ----------------------------------------------------------------------------
 import           Miso.DSL
-import           Miso.Effect (Sub)
+import           Miso.Effect (Sub, Sink)
 import           Miso.FFI (consoleError, onBTS)
 import           Miso.JSON
   ( Value, ToJSON(..), FromJSON, fromJSON, Result(..), toJSVal_Value, fromJSVal_Value )
-import           Miso.Native.Module (callNativeModule, callNativeModuleWith, getNativeModule)
+import           Miso.Native.Module (callNativeModule, callNativeModuleWith, getNativeModule, nativeModules)
 import           Miso.String (MisoString, ms, fromMisoString)
 ----------------------------------------------------------------------------
 -- | 'True' when running inside a Lynxtron window — i.e. @NativeModules.bridge@
@@ -71,19 +82,25 @@ isLynxtron :: IO Bool
 isLynxtron = do
   bts <- onBTS
   if not bts then pure False else do
-    r <- try (getNativeModule "bridge")
-    case r of
-      Left (_ :: SomeException) -> pure False
-      Right b -> not <$> isUndefined b
+    bridge <- getNativeModule "bridge"
+    undef  <- isUndefined bridge
+    nul    <- isNull bridge
+    pure (not (undef || nul))
 ----------------------------------------------------------------------------
 -- | Request \/ reply round-trip to the main process:
 -- @NativeModules.bridge.call(name, params, callback)@. Node answers with
--- @lynxBridge.handle(name, (event, args) => result)@ (or
--- @event.sendReply(result)@) and the continuation receives the decoded reply.
+-- @lynxBridge.handle(name, (event, args) => result)@, where @result@ may be a
+-- Promise, and the continuation receives the decoded reply.
 --
 -- > invokeNode "read-file" (object ["path" .= "/etc/hosts"]) $ \case
 -- >   Right (contents :: MisoString) -> sink (GotFile contents)
 -- >   Left err                       -> sink (BridgeError err)
+--
+-- The continuation fires at most once. Lynxtron sends no reply at all when
+-- the handler throws, its Promise rejects, or no handler is registered for
+-- @name@ (checked on Lynxtron 0.0.34), and in those cases the continuation
+-- __never fires__. Have handlers catch their own errors and return them as
+-- data, or use 'invokeNodeTimeout'.
 --
 -- __N.B.__ must be run on the background thread (BTS).
 invokeNode
@@ -93,14 +110,46 @@ invokeNode
   -> params
   -- ^ Payload, JSON-encoded
   -> (Either MisoString result -> IO ())
-  -- ^ Continuation, fired exactly once
+  -- ^ Continuation, fired at most once
   -> IO ()
 invokeNode name params k =
   callNativeModuleWith "bridge" "call" [toJSON' name, toJSON params] k
 ----------------------------------------------------------------------------
+-- | 'invokeNode' that gives up: if no reply has arrived after the given
+-- number of milliseconds the continuation receives a 'Left', so it fires
+-- exactly once. A reply that arrives later is dropped.
+--
+-- Pick the limit to suit the handler. One that waits on the user (a file
+-- dialog, say) can legitimately take minutes.
+--
+-- > invokeNodeTimeout 2000 "os-info" (object []) (sink . either BridgeError GotOs)
+--
+-- __N.B.__ must be run on the background thread (BTS).
+invokeNodeTimeout
+  :: (ToJSON params, FromJSON result)
+  => Int
+  -- ^ Milliseconds to wait for the reply
+  -> MisoString
+  -- ^ Channel name
+  -> params
+  -- ^ Payload, JSON-encoded
+  -> (Either MisoString result -> IO ())
+  -- ^ Continuation, fired exactly once
+  -> IO ()
+invokeNodeTimeout millis name params k = do
+  fired <- newMVar False
+  let once r = do
+        already <- modifyMVar fired (\f -> pure (True, f))
+        unless already (k r)
+  void . forkIO $ do
+    threadDelay (millis * 1000)
+    once . Left $
+      "invokeNode: no reply to \"" <> name <> "\" after " <> ms (show millis) <> " ms"
+  invokeNode name params once
+----------------------------------------------------------------------------
 -- | Fire-and-forget message to the main process:
--- @NativeModules.bridge.send(name, params)@. Node observes it via
--- @win.on('-lynx-message', (name, params) => …)@.
+-- @NativeModules.bridge.send(name, params)@. Node receives it with
+-- @lynxBridge.on(name, (params) => …)@.
 --
 -- __N.B.__ must be run on the background thread (BTS).
 sendNode :: ToJSON params => MisoString -> params -> IO ()
@@ -109,9 +158,13 @@ sendNode name params =
 ----------------------------------------------------------------------------
 -- | Subscribe to global events pushed from the main process with
 -- @win.sendGlobalEvent(name, payload)@. Wraps
--- @lynx.getJSModule('GlobalEventEmitter').addListener(name, …)@.
+-- @lynx.getJSModule('GlobalEventEmitter').addListener(name, …)@; the listener
+-- is removed when the subscription ends (the component unmounts).
 --
 -- > subs = [ nodeEventSub "tick" (either BridgeError Tick) ]
+--
+-- @sendGlobalEvent@ takes any number of arguments. This delivers the first;
+-- 'nodeEventSubArgs' delivers them all.
 --
 -- Subs start on both threads (see "Miso.Native"); this one is BTS-only and the
 -- MTS copy returns immediately.
@@ -122,7 +175,34 @@ nodeEventSub
   -> (Either MisoString payload -> action)
   -- ^ Decode result → action
   -> Sub model action
-nodeEventSub name f sink _ = do
+nodeEventSub name f = globalEventSub name $ \sink ->
+  toJSVal =<< asyncCallback1
+    (\jval -> sink . f =<< decoded "nodeEventSub: unreadable payload" jval)
+----------------------------------------------------------------------------
+-- | 'nodeEventSub' for events sent with several arguments. The payload is
+-- decoded from the array of all of them, so
+-- @win.sendGlobalEvent(\"moved\", 10, 20)@ can be read as an @(Int, Int)@.
+--
+-- > subs = [ nodeEventSubArgs "moved" (either BridgeError (uncurry Moved)) ]
+nodeEventSubArgs
+  :: FromJSON payload
+  => MisoString
+  -- ^ Event name
+  -> (Either MisoString payload -> action)
+  -- ^ Decode result → action
+  -> Sub model action
+nodeEventSubArgs name f = globalEventSub name $ \sink -> do
+  -- A Haskell callback has a fixed arity, so a JS function gathers the
+  -- arguments into an array for it.
+  gather <- eval "(function(f){return function(){f(Array.prototype.slice.call(arguments));};})"
+  cb <- toJSVal =<< asyncCallback1
+    (\jval -> sink . f =<< decoded "nodeEventSubArgs: unreadable payload" jval)
+  call gather global [cb]
+----------------------------------------------------------------------------
+-- | Keep a @GlobalEventEmitter@ listener registered for as long as the
+-- subscription runs.
+globalEventSub :: MisoString -> (Sink action -> IO JSVal) -> Sub model action
+globalEventSub name mkListener sink _ = do
   bts <- onBTS
   when bts $ do
     emitter <- jsg "lynx" # "getJSModule" $ ["GlobalEventEmitter" :: MisoString]
@@ -130,15 +210,15 @@ nodeEventSub name f sink _ = do
     if undef
       then consoleError "nodeEventSub: GlobalEventEmitter is undefined"
       else do
-        cb <- asyncCallback1 $ \jval -> do
-          mv <- fromJSVal_Value jval
-          case fromJSON <$> mv of
-            Just (Success x) -> sink (f (Right x))
-            Just (Error e)   -> sink (f (Left (ms e)))
-            Nothing          -> sink (f (Left "nodeEventSub: unreadable payload"))
         lynx  <- jsg "lynx"
         nameV <- toJSVal name
-        void $ emitter # "addListener" $ [nameV, cb, lynx]
+        bracket
+          (do listener <- mkListener sink
+              void $ emitter # "addListener" $ [nameV, listener, lynx]
+              pure listener)
+          (\listener -> void $ emitter # "removeListener" $ [nameV, listener])
+          -- the delay is below 2^31 microseconds; see 'Miso.Subscription.Util.createSub'
+          (\_ -> forever (threadDelay 1000000000))
 ----------------------------------------------------------------------------
 -- | Call a function the main process exposed through a preload script with
 -- @contextBridge.exposeInLynxBTS({ f: … })@ — i.e.
@@ -149,38 +229,101 @@ nodeEventSub name f sink _ = do
 -- > r <- callExposed "hostname" []
 -- > r <- callExposed "fileApi.exists" [String "/tmp/x"]
 --
+-- Arguments and result travel as JSON. To pass a function, or to keep an
+-- object the call returns, use 'callExposedRaw'.
+--
 -- __N.B.__ must be run on the background thread (BTS).
 callExposed :: FromJSON result => MisoString -> [Value] -> IO (Either MisoString result)
 callExposed path args = do
-  r <- try $ do
-    exposed <- getNativeModule "nodejs" ! ("exposed" :: MisoString)
-    undef   <- isUndefined exposed
-    when undef $ consoleError "callExposed: NativeModules.nodejs.exposed is undefined"
-    (owner, fn) <- resolve exposed (splitDots path)
-    jsArgs  <- traverse toJSVal_Value args
-    ret     <- owner # fn $ jsArgs
-    settled <- isPromise ret >>= \p -> if p then await ret else pure ret
-    mv <- fromJSVal_Value settled
-    pure $ case fromJSON <$> mv of
-      Just (Success x) -> Right x
-      Just (Error e)   -> Left (ms e)
-      Nothing          -> Left "callExposed: unreadable result"
+  r <- callExposedRaw path =<< traverse toJSVal_Value args
   case r of
-    Left (e :: SomeException) -> do
-      let msg = ms (displayException e)
-      consoleError ("callExposed: " <> msg)
-      pure (Left msg)
-    Right v -> pure v
-  where
-    resolve obj [fn]     = pure (obj, fn)
-    resolve obj (p : ps) = (obj ! p) >>= \o -> resolve o ps
-    resolve obj []       = pure (obj, "")
+    Left e  -> pure (Left e)
+    Right v -> decoded "callExposed: unreadable result" v
 ----------------------------------------------------------------------------
 -- | Continuation-passing 'callExposed', convenient inside 'Miso.Effect.io_'.
 callExposedWith
   :: FromJSON result
   => MisoString -> [Value] -> (Either MisoString result -> IO ()) -> IO ()
 callExposedWith path args k = callExposed path args >>= k
+----------------------------------------------------------------------------
+-- | 'callExposed' without the JSON step: arguments and result are JavaScript
+-- values. Exposed functions can take callbacks and return objects that have
+-- methods of their own, neither of which survives JSON.
+--
+-- > -- preload: createReader: (dir) => ({ read: (file) => fs.promises.readFile(…) })
+-- > Right reader <- callExposedRaw "createReader" =<< traverse toJSVal ["/tmp" :: MisoString]
+-- > contents     <- await =<< (reader # "read" $ ["notes.txt" :: MisoString])
+--
+-- A returned Promise is awaited, as in 'callExposed'. An exposed function
+-- that throws, a rejected Promise and a name that was not exposed all come
+-- back as 'Left'.
+--
+-- __N.B.__ must be run on the background thread (BTS).
+callExposedRaw :: MisoString -> [JSVal] -> IO (Either MisoString JSVal)
+callExposedRaw path args = do
+  -- The call is made by a JS function so that it can catch what the exposed
+  -- function throws, and the lookup failing, and hand either back as a value.
+  invoke <- eval
+    "(function(root,path,args){try{var o=root;for(var i=0;i<path.length-1;i++)o=o[path[i]];\
+    \return {value:o[path[path.length-1]].apply(o,args)};}catch(e){return {error:String(e)};}})"
+  r <- outcome =<< call invoke global =<< exposedArgs path [toJSVal args]
+  case r of
+    Left e    -> Left e <$ consoleError ("callExposed: " <> path <> ": " <> e)
+    Right ret -> do
+      promise <- isPromise ret
+      if not promise then pure (Right ret) else do
+        -- settled in JS, so that a rejection keeps its reason
+        settle <- eval
+          "(function(p){return p.then(function(v){return {value:v};},\
+          \function(e){return {error:String(e)};});})"
+        settled <- outcome =<< await =<< call settle global [ret]
+        case settled of
+          Left e  -> Left e <$ consoleError ("callExposed: " <> path <> ": " <> e)
+          Right v -> pure (Right v)
+----------------------------------------------------------------------------
+-- | Read a value the preload script exposed, without calling it:
+-- @NativeModules.nodejs.exposed.\<path\>@. For exposed constants, and for
+-- objects to keep and use through "Miso.DSL". A name that was not exposed
+-- reads as @undefined@.
+--
+-- > Right v <- getExposed "appVersion"
+-- > version <- fromJSVal v :: IO (Maybe MisoString)
+--
+-- __N.B.__ must be run on the background thread (BTS).
+getExposed :: MisoString -> IO (Either MisoString JSVal)
+getExposed path = do
+  read_ <- eval
+    "(function(root,path){try{var o=root;for(var i=0;i<path.length;i++)o=o[path[i]];\
+    \return {value:o};}catch(e){return {error:String(e)};}})"
+  r <- outcome =<< call read_ global =<< exposedArgs path []
+  case r of
+    Left e  -> Left e <$ consoleError ("getExposed: " <> path <> ": " <> e)
+    Right v -> pure (Right v)
+----------------------------------------------------------------------------
+-- | Arguments for the helpers above: the @NativeModules@ object, the full
+-- path of a name under @nodejs.exposed@, and any others.
+exposedArgs :: MisoString -> [IO JSVal] -> IO [JSVal]
+exposedArgs path rest = do
+  root  <- nativeModules
+  path' <- toJSVal ("nodejs" : "exposed" : splitDots path)
+  (root :) . (path' :) <$> sequence rest
+----------------------------------------------------------------------------
+-- | Read the @{value}@ or @{error}@ a helper above returned.
+outcome :: JSVal -> IO (Either MisoString JSVal)
+outcome r = do
+  err    <- r ! ("error" :: MisoString)
+  failed <- not <$> isUndefined err
+  if failed
+    then Left . fromMaybe "unknown error" <$> fromJSVal err
+    else Right <$> r ! ("value" :: MisoString)
+----------------------------------------------------------------------------
+decoded :: FromJSON a => MisoString -> JSVal -> IO (Either MisoString a)
+decoded unreadable jval = do
+  mv <- fromJSVal_Value jval
+  pure $ case fromJSON <$> mv of
+    Just (Success x) -> Right x
+    Just (Error e)   -> Left (ms e)
+    Nothing          -> Left unreadable
 ----------------------------------------------------------------------------
 isPromise :: JSVal -> IO Bool
 isPromise v = do

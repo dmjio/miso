@@ -22,6 +22,9 @@ lynxBridge.handle('os-info', () => ({
   node: process.versions.node,
 }));
 
+// card -> node, fire-and-forget: Haskell `sendNode "log" {...}`.
+lynxBridge.on('log', (params) => console.log('[card]', params.line));
+
 async function createWindow() {
   if (!fs.existsSync(bundle)) {
     console.error(`bundle not found: ${bundle}\nbuild it with: nix build .#sample-app-native-lynxtron-bundle`);
@@ -36,12 +39,6 @@ async function createWindow() {
       // node -> card API surface: Haskell `callExposed`.
       preload: path.join(__dirname, 'preload.js'),
     },
-  });
-
-  // card -> node, fire-and-forget: Haskell `sendNode "log" {...}`.
-  win.on('-lynx-message', (name, params) => {
-    if (name === 'log') console.log('[card]', params.line);
-    else console.log('[card message]', name, params);
   });
 
   win.show();
