@@ -33,8 +33,10 @@
 -- The bridge lives on the BTS @NativeModules@ object, so — like everything in
 -- "Miso.Native.Module" — these are plain 'IO' actions that must run on the
 -- BTS: from the @update@ of a BTS handler (@event . static@), an 'Miso.Effect.io_',
--- or a background-thread subscription. The subscriptions guard themselves with
--- 'onBTS'. When the bridge is missing (e.g. the same bundle on a mobile host),
+-- or a background-thread subscription. An effect that runs on both threads (a
+-- @mount@ action, say) is safe: on the main thread these do nothing, the
+-- continuation-passing ones never call back, and 'callExposed' and its
+-- variants answer 'Left'. When the bridge is missing (e.g. the same bundle on a mobile host),
 -- 'invokeNode', 'callExposed' and their variants answer with 'Left', and
 -- 'sendNode' logs to the console and does nothing.
 --
@@ -136,7 +138,7 @@ invokeNodeTimeout
   -> (Either MisoString result -> IO ())
   -- ^ Continuation, fired exactly once
   -> IO ()
-invokeNodeTimeout millis name params k = do
+invokeNodeTimeout millis name params k = onBTS >>= \bts -> when bts $ do
   fired <- newMVar False
   let once r = do
         already <- modifyMVar fired (\f -> pure (True, f))
@@ -260,7 +262,7 @@ callExposedWith path args k = callExposed path args >>= k
 --
 -- __N.B.__ must be run on the background thread (BTS).
 callExposedRaw :: MisoString -> [JSVal] -> IO (Either MisoString JSVal)
-callExposedRaw path args = do
+callExposedRaw path args = backgroundOnly $ do
   -- The call is made by a JS function so that it can catch what the exposed
   -- function throws, and the lookup failing, and hand either back as a value.
   invoke <- eval
@@ -291,7 +293,7 @@ callExposedRaw path args = do
 --
 -- __N.B.__ must be run on the background thread (BTS).
 getExposed :: MisoString -> IO (Either MisoString JSVal)
-getExposed path = do
+getExposed path = backgroundOnly $ do
   read_ <- eval
     "(function(root,path){try{var o=root;for(var i=0;i<path.length;i++)o=o[path[i]];\
     \return {value:o};}catch(e){return {error:String(e)};}})"
@@ -299,6 +301,13 @@ getExposed path = do
   case r of
     Left e  -> Left e <$ consoleError ("getExposed: " <> path <> ": " <> e)
     Right v -> pure (Right v)
+----------------------------------------------------------------------------
+-- | @NativeModules@ exists only on the background thread; on the main thread
+-- answer 'Left' without touching it.
+backgroundOnly :: IO (Either MisoString a) -> IO (Either MisoString a)
+backgroundOnly act = do
+  bts <- onBTS
+  if bts then act else pure (Left "only available on the background thread")
 ----------------------------------------------------------------------------
 -- | Arguments for the helpers above: the @NativeModules@ object, the full
 -- path of a name under @nodejs.exposed@, and any others.

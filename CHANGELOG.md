@@ -13,7 +13,10 @@ All notable changes to `miso` are documented here.
   `nodeEventSubArgs` (`sendGlobalEvent` → `Sub`), `callExposed` /
   `callExposedRaw` / `getExposed` (`contextBridge.exposeInLynxBTS` values and
   functions, Promise-aware), and `isLynxtron`. Bundles built with
-  `mkLynxBundle` load in Lynxtron unchanged.
+  `mkLynxBundle` load in Lynxtron unchanged. On the main thread these, and
+  `callNativeModule` / `callNativeModuleWith`, do nothing, so they are safe in
+  an effect that runs on both threads (a `mount` action); before, the call
+  threw there, which under MicroHs stopped the main-thread runtime.
   Sample: `app-native-lynxtron` + `sample-app-native/desktop/` host, built
   with `nix build .#sample-app-native-lynxtron-bundle`. The self-checking
   `app-native-lynxtron-conformance` fixture probes every function of the
