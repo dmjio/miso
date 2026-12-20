@@ -127,8 +127,8 @@ updateModel = \case
     -- run a BTS IO action that dispatches its result back through the sink
     io_' = withSink
 -----------------------------------------------------------------------------
-viewModel :: () -> () -> Model -> View () Model Action
-viewModel _ _ Model{..} =
+viewModel :: Model -> View () () Model Action
+viewModel Model{..} =
   view_
     [ id_ "root"
     , CSS.style_
@@ -159,7 +159,7 @@ viewModel _ _ Model{..} =
     , errorLine lastError
     ]
 -----------------------------------------------------------------------------
-heading :: MisoString -> View context Model Action
+heading :: MisoString -> View context props Model Action
 heading s =
   text_
     [ CSS.style_
@@ -168,7 +168,7 @@ heading s =
     ]
     [ text s ]
 
-statusLine :: MisoString -> View context Model Action
+statusLine :: MisoString -> View context props Model Action
 statusLine s =
   text_
     [ CSS.style_
@@ -177,14 +177,14 @@ statusLine s =
     ]
     [ text s ]
 
-errorLine :: MisoString -> View context Model Action
+errorLine :: MisoString -> View context props Model Action
 errorLine "" = view_ [] []
 errorLine e =
   text_
     [ CSS.style_ [ CSS.fontSize "13px", CSS.color CSS.tomato, CSS.lineHeight "1.4" ] ]
     [ text ("error: " <> e) ]
 
-tapButton :: MisoString -> MisoString -> Action -> CSS.Color -> View context Model Action
+tapButton :: MisoString -> MisoString -> Action -> CSS.Color -> View context props Model Action
 tapButton ident caption action bg =
   view_
     [ id_ ident

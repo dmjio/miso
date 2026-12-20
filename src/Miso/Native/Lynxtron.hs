@@ -121,8 +121,8 @@ nodeEventSub
   -- ^ Event name
   -> (Either MisoString payload -> action)
   -- ^ Decode result → action
-  -> Sub action
-nodeEventSub name f sink = do
+  -> Sub model action
+nodeEventSub name f sink _ = do
   bts <- onBTS
   when bts $ do
     emitter <- jsg "lynx" # "getJSModule" $ ["GlobalEventEmitter" :: MisoString]
