@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP                #-}
 {-# LANGUAGE DeriveAnyClass     #-}
 {-# LANGUAGE DeriveGeneric      #-}
 {-# LANGUAGE DerivingStrategies #-}
@@ -20,7 +21,11 @@ import           Data.IORef (newIORef, readIORef, writeIORef)
 import           GHC.Generics (Generic)
 import           Miso hiding (text_)
 import qualified Miso.CSS as CSS
+#ifdef __MHS__
+import           Miso.JSON (FromJSON (..), ToJSON (..), Value(..), object, withObject, (.:), (.=))
+#else
 import           Miso.JSON (FromJSON, ToJSON, Value(..), object, toJSON, (.=))
+#endif
 import           Miso.Native
 import           Miso.Native.Lynxtron
 import           Miso.Native.Module (callNativeModuleWith)
@@ -30,11 +35,36 @@ data Action
   | Probed MisoString Bool MisoString
   -- ^ Probe name, whether it passed, and what the bridge said
   deriving stock (Generic)
+#ifndef __MHS__
   deriving anyclass (ToJSON, FromJSON)
+#endif
 
 newtype Model = Model { probes :: [(MisoString, Bool, MisoString)] }
   deriving stock (Eq, Generic)
+#ifndef __MHS__
   deriving anyclass (ToJSON, FromJSON)
+#endif
+
+#ifdef __MHS__
+-- MicroHs has no Generic metadata, so the generic ToJSON/FromJSON defaults do
+-- not work there; these give the same information by hand.
+instance ToJSON Action where
+  toJSON Boot            = object [ "tag" .= ("Boot" :: MisoString) ]
+  toJSON (Probed n ok d) = object [ "tag" .= ("Probed" :: MisoString), "name" .= n, "ok" .= ok, "detail" .= d ]
+instance FromJSON Action where
+  parseJSON = withObject "Action" $ \o -> do
+    tag <- o .: "tag"
+    case (tag :: MisoString) of
+      "Boot"   -> pure Boot
+      "Probed" -> Probed <$> o .: "name" <*> o .: "ok" <*> o .: "detail"
+      _        -> fail "Action: unknown tag"
+instance ToJSON Model where
+  toJSON (Model ps) = object [ "probes" .= [ toJSON (Probed n ok d) | (n, ok, d) <- ps ] ]
+instance FromJSON Model where
+  parseJSON = withObject "Model" $ \o -> do
+    ps <- o .: "probes"
+    pure (Model [ (n, ok, d) | Probed n ok d <- ps ])
+#endif
 
 main :: IO ()
 main = nativeWithContext nativeEvents () (static (mountStatic app))
