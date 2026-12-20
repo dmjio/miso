@@ -35,7 +35,7 @@ module Miso.Native.Module
   , getNativeModule
   ) where
 ----------------------------------------------------------------------------
-import           Control.Monad (void, when)
+import           Control.Monad (void, unless)
 import           Control.Concurrent.MVar (newMVar, modifyMVar)
 ----------------------------------------------------------------------------
 import           Miso.DSL
@@ -82,7 +82,7 @@ callNativeModule
   -> IO ()
 callNativeModule name method args = do
   m      <- getNativeModule name
-  undef  <- isUndefined m
+  undef  <- absent m
   -- A fire-and-forget call is otherwise silent: if the module isn't present
   -- (e.g. run on the MTS, where @NativeModules@ doesn't exist), the call throws
   -- and the failure vanishes. Surface it. Visible on device via
@@ -94,11 +94,14 @@ callNativeModule name method args = do
       void $ m # method $ jsArgs
 ----------------------------------------------------------------------------
 -- | Invoke a callback-based native-module method. The native result is decoded
--- via 'FromJSON' and handed to the supplied continuation, which fires exactly
--- once — with @'Left' error@ if the native call errored or the result failed
--- to decode. Callers that block awaiting the continuation (e.g. via an
--- t'Control.Concurrent.MVar.MVar') can therefore rely on it always firing,
--- instead of hanging forever on the error path.
+-- via 'FromJSON' and handed to the supplied continuation, which fires at most
+-- once. It fires with @'Left' error@ if the module or the method is missing,
+-- or the result fails to decode, so those failures cannot leave a caller
+-- waiting (e.g. on an t'Control.Concurrent.MVar.MVar').
+--
+-- If the native method accepts the call and then never invokes its callback,
+-- the continuation never fires: nothing on this side can tell that apart from
+-- a slow reply.
 --
 -- > callNativeModuleWith "NativeLocalStorageModule" "getStorageItem"
 -- >   [ String "myKey" ] (either (const Nothing) Just)
@@ -115,37 +118,51 @@ callNativeModuleWith
   -> [Value]
   -- ^ Arguments (callback appended automatically)
   -> (Either MisoString result -> IO ())
-  -- ^ Continuation invoked exactly once when the native callback fires
+  -- ^ Continuation invoked at most once
   -> IO ()
 callNativeModuleWith name method args k = do
-  m      <- getNativeModule name
-  mUndef <- isUndefined m
-  when mUndef $
-    consoleError ("callNativeModuleWith: NativeModules." <> name <> " is undefined")
-  jsArgs <- traverse toJSVal_Value args
   -- Fire the continuation exactly once, from whichever path responds first: some
   -- Lynx native modules are callback-based (@method(args…, cb)@), others return
   -- the value synchronously (@method(args…) -> value@). We pass a callback AND
   -- inspect the synchronous return, guarding with a one-shot 'MVar' so a module
-  -- that does both (or neither) still yields a single 'k'.
+  -- that does both still yields a single 'k'.
   fired  <- newMVar False
-  let deliver jval = do
+  let once r = do
         already <- modifyMVar fired (\f -> pure (True, f))
-        if already then pure () else do
-          result <- fromJSVal_Value jval
-          case fromJSON <$> result of
-            Just (Success x) -> k (Right x)
-            Just (Error e)   -> do
-              consoleError ("callNativeModuleWith: " <> ms e)
-              k (Left (ms e))
-            Nothing          -> do
-              consoleError "callNativeModuleWith: unreadable native result"
-              k (Left "callNativeModuleWith: unreadable native result")
-  cb     <- toJSVal =<< asyncCallback1 deliver
-  ret    <- m # method $ (jsArgs ++ [cb])
-  -- If the module returned a usable value synchronously, deliver it now; if it
-  -- returned @undefined@ (the async shape), leave delivery to the callback.
-  isUndef <- isUndefined ret
-  isNul   <- isNull ret
-  if isUndef || isNul then pure () else deliver ret
+        unless already (k r)
+      failed msg = do
+        consoleError ("callNativeModuleWith: " <> msg)
+        once (Left msg)
+      deliver jval = do
+        result <- fromJSVal_Value jval
+        case fromJSON <$> result of
+          Just (Success x) -> once (Right x)
+          Just (Error e)   -> failed (ms e)
+          Nothing          -> failed "unreadable native result"
+  -- Checked here because a JavaScript @TypeError@ raised through the FFI
+  -- cannot be caught: it would end this thread without a word.
+  m        <- getNativeModule name
+  noModule <- absent m
+  noMethod <- if noModule then pure True else absent =<< m ! method
+  if noModule
+    then failed ("NativeModules." <> name <> " is undefined")
+    else if noMethod
+    then failed ("NativeModules." <> name <> "." <> method <> " is undefined")
+    else do
+      jsArgs <- traverse toJSVal_Value args
+      cb     <- toJSVal =<< asyncCallback1 deliver
+      ret    <- m # method $ (jsArgs ++ [cb])
+      -- If the module returned a usable value synchronously, deliver it now; if
+      -- it returned @undefined@ (the async shape), leave delivery to the
+      -- callback.
+      noValue <- absent ret
+      unless noValue (deliver ret)
+----------------------------------------------------------------------------
+-- | @undefined@ or @null@. Lynxtron's module proxy answers @null@ for a
+-- module it does not have, where the @NativeModules@ global of the mobile
+-- hosts answers @undefined@.
+absent :: JSVal -> IO Bool
+absent v = do
+  undef <- isUndefined v
+  if undef then pure True else isNull v
 ----------------------------------------------------------------------------
