@@ -1,29 +1,25 @@
-
 <p align="center">
-
-<a href="https://haskell-miso.org">
-
-<img width="15%" height="512" alt="Image" src="https://github.com/user-attachments/assets/384a1898-0aed-4662-9a03-8dbe5641228f" />
-   </a>
-<p align="center">:ramen: <a href="https://haskell-miso.org"><b>miso</b></a> | A library for building web and <a href="https://github.com/haskell-miso/miso-lynx">mobile</a> applications</p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/haskell-miso/.github/master/profile/assets/hero-dark.svg">
+    <img alt="miso: the React framework for Haskell. A fast, composable Haskell library for building web and native user interfaces, for WebAssembly, JavaScript, iOS, Android and HarmonyOS." src="https://raw.githubusercontent.com/haskell-miso/.github/master/profile/assets/hero-light.svg">
+  </picture>
 </p>
 
-<p align="center"> 
-  <a href="https://discord.gg/QVDtfYNSxq">
-    <img src="https://img.shields.io/badge/discord-miso-5865F2.svg?style=for-the-badge&logo=discord&logoColor=white" alt="Discord">   
-  </a>
-  <a href="https://www.npmjs.com/package/haskell-miso">  
-    <img src="https://img.shields.io/npm/v/haskell-miso?style=for-the-badge" />
-  </a>  
-  <a href="https://haskell-miso-cachix.cachix.org">
-    <img src="https://img.shields.io/badge/build-cachix-yellow.svg?style=for-the-badge" alt="Cachix">
-  </a>
-  <a href="https://actions-badge.atrox.dev/dmjio/miso/goto?ref=master">
-    <img alt="Build Status" src="https://img.shields.io/endpoint.svg?url=https%3A%2F%2Factions-badge.atrox.dev%2Fdmjio%2Fmiso%2Fbadge%3Fref%3Dmaster&style=for-the-badge" />
-  </a>
-  <a href="http://hackage.haskell.org/package/miso">
-    <img src="https://img.shields.io/hackage/v/miso.svg?style=for-the-badge" alt="Hackage">
-  </a>
+<p align="center">
+  <a href="https://hackage.haskell.org/package/miso"><img alt="Hackage" src="https://img.shields.io/hackage/v/miso?style=flat-square&labelColor=16140f&color=e8890c&label=hackage&logo=haskell&logoColor=white"></a>
+  <a href="https://www.npmjs.com/package/haskell-miso"><img alt="npm" src="https://img.shields.io/npm/v/haskell-miso?style=flat-square&labelColor=16140f&color=e8890c&label=npm&logo=npm&logoColor=white"></a>
+  <a href="https://github.com/dmjio/miso/actions/workflows/main.yml"><img alt="Build Status" src="https://img.shields.io/github/actions/workflow/status/dmjio/miso/main.yml?branch=master&style=flat-square&labelColor=16140f&label=CI&logo=githubactions&logoColor=white"></a>
+  <a href="https://haskell-miso-cachix.cachix.org"><img alt="Cachix" src="https://img.shields.io/badge/cache-cachix-e8890c?style=flat-square&labelColor=16140f&logo=nixos&logoColor=white"></a>
+  <a href="https://discord.gg/QVDtfYNSxq"><img alt="Discord" src="https://img.shields.io/badge/chat-Discord-e8890c?style=flat-square&labelColor=16140f&logo=discord&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://haskell-miso.org"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://haskell-miso.org/docs/"><b>Docs</b></a> &nbsp;·&nbsp;
+  <a href="https://haskell-miso.org/examples/"><b>Examples</b></a> &nbsp;·&nbsp;
+  <a href="https://try.haskell-miso.org"><b>Try miso</b></a> &nbsp;·&nbsp;
+  <a href="https://haddocks.haskell-miso.org"><b>Haddocks</b></a> &nbsp;·&nbsp;
+  <a href="https://haskell-miso.org/blog/"><b>Blog</b></a>
 </p>
 
 <p align="center"> 
