@@ -1,7 +1,7 @@
 // Lynxtron main process for the miso sample. Pairs with ../Lynxtron.hs.
 //
 // Usage:
-//   nix build ..#sample-app-native-lynxtron-bundle -o bundle   (from repo root)
+//   nix build .#sample-app-native-lynxtron-bundle   (from repo root)
 //   cd sample-app-native/desktop && npm install && npm start
 //
 // Set MISO_BUNDLE to point at a different main.lynx.bundle.

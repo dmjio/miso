@@ -35,7 +35,6 @@ attached device the test boots a headless emulator, which needs KVM.
 
 `ios/conformance-test.sh` does the same on an iOS simulator, also in CI; see
 `ios/README.md`.
-`preBuild` gate rejects a missing or mismatched pair.
 
 ## Lynxtron (desktop)
 
