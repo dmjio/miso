@@ -61,6 +61,15 @@ rec {
       styles = ./sample-app-native/conformance.css;
     };
 
+  # The Miso.Native.Lynxtron fixture compiled by MicroHs.
+  sample-app-native-lynxtron-conformance-mhs-bundle =
+    pkgs.mkLynxBundle {
+      name = "sample-app-native-lynxtron-conformance-mhs-bundle";
+      jsDrv = pkgs.sample-app-native-lynxtron-mhs;
+      exeName = "app-native-lynxtron-conformance";
+      styles = ./sample-app-native/conformance.css;
+    };
+
   # Android host APK (Kotlin + Lynx SDK), built reproducibly via nixpkgs
   # androidenv + the gradle mitm-cache dep fetcher. Embeds the freshly built
   # sample-app-native-bundle in assets. See nix/android.nix.
@@ -216,7 +225,7 @@ rec {
   # Same as playwright-wasm, but miso and the integration tests are built with
   # MicroHs (mhs), see nix/mhs/default.nix.  playwright-mhs uses the mhs
   # target browser (WebAssembly), playwright-mhs-js browser_js (JavaScript).
-  inherit (pkgs) microhs microhs-packages miso-mhs miso-native-mhs sample-app-native-mhs sample-app-mhs-bundle miso-tests-mhs-bundle miso-tests-mhs-js-bundle;
+  inherit (pkgs) microhs microhs-packages miso-mhs miso-native-mhs sample-app-native-mhs sample-app-native-lynxtron-mhs sample-app-mhs-bundle miso-tests-mhs-bundle miso-tests-mhs-js-bundle;
   playwright-mhs = pkgs.writeScriptBin "playwright" ''
     #!${pkgs.stdenv.shell}
     export PLAYWRIGHT_BROWSERS_PATH=${pkgs.playwright-driver.browsers}

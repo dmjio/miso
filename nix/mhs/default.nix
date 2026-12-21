@@ -139,8 +139,13 @@ rec {
   # sample-app-native's conformance app (Conformance.hs) built with mhs for
   # Lynx (target lynx, see microhs above).  The output has the layout of a
   # GHC-JS derivation, bin/<exe>.jsexe/all.js, which mkLynxBundle reads.
-  sample-app-native-mhs = super.stdenv.mkDerivation {
-    pname = "sample-app-native-mhs";
+  sample-app-native-mhs =
+    mkNativeMhs "sample-app-native-mhs" "Conformance.hs" "app-native-conformance";
+  # Likewise the Miso.Native.Lynxtron fixture (LynxtronConformance.hs).
+  sample-app-native-lynxtron-mhs =
+    mkNativeMhs "sample-app-native-lynxtron-mhs" "LynxtronConformance.hs" "app-native-lynxtron-conformance";
+  mkNativeMhs = pname: main: exeName: super.stdenv.mkDerivation {
+    inherit pname;
     version = "0.1.0.0";
     src = src.sample-app-native;
     nativeBuildInputs = [ microhs super.emscripten ];
@@ -153,17 +158,17 @@ rec {
       export EM_CACHE=$TMPDIR/emcache
       cp -r ${super.emscripten}/share/emscripten/cache $EM_CACHE
       chmod -R u+w $EM_CACHE
-      # Conformance.hs is module Main, and mhs looks for Main in Main.hs
+      # ${main} is module Main, and mhs looks for Main in Main.hs
       # (the gallery has that name here).
       mkdir conformance
-      cp Conformance.hs conformance/Main.hs
+      cp ${main} conformance/Main.hs
       (cd conformance && mhs -a$CABALDIR/mhs-${version} -XCPP -tlynx Main -o../all.js)
       runHook postBuild
     '';
     installPhase = ''
       runHook preInstall
-      mkdir -p $out/bin/app-native-conformance.jsexe
-      cp all.js $out/bin/app-native-conformance.jsexe/all.js
+      mkdir -p $out/bin/${exeName}.jsexe
+      cp all.js $out/bin/${exeName}.jsexe/all.js
       runHook postInstall
     '';
   };
