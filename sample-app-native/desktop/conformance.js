@@ -2,7 +2,8 @@
 //
 // The card calls every function of Miso.Native.Lynxtron against this host and
 // reports each outcome with a "probe" message. This process prints them and
-// exits 0 if every expected probe passed, 1 otherwise (or after a timeout).
+// exits 0 if every expected probe passed and Lynx reported no error, 1
+// otherwise (or after a timeout).
 //
 //   npm run conformance
 //   MISO_BUNDLE=/path/to/main.lynx.bundle npm run conformance
@@ -43,6 +44,7 @@ const expected = [
 ];
 
 const results = new Map();
+let errors = 0;
 let win = null;
 let finished = false;
 
@@ -55,8 +57,9 @@ function finish(reason) {
     console.log(`conformance: ${results.has(name) ? 'failed' : 'never reported'}: ${name}`);
   }
   console.log(`conformance: ${expected.length - failed.length}/${expected.length} probes passed`
+    + `, ${errors} Lynx errors`
     + ` (${process.platform}-${process.arch}, node ${process.versions.node})`);
-  app.exit(failed.length === 0 ? 0 : 1);
+  app.exit(failed.length === 0 && errors === 0 ? 0 : 1);
 }
 
 // card -> node, request/reply: Haskell `invokeNode`.
@@ -98,6 +101,18 @@ app.whenReady().then(() => {
     title: 'miso × Lynxtron conformance',
     windowless,
     lynxPreference: { preload: path.join(__dirname, 'conformance-preload.js') },
+  });
+  // Lynx reports an uncaught exception on either thread here (the event is
+  // not documented; Lynxtron's own specs use it). The probes cannot stand in
+  // for this: they run on the background thread and all pass while the main
+  // thread's Haskell runtime is dead. console.error arrives the same way and
+  // is not a failure.
+  win.on('receive-lynx-window-error', (_event, _type, code, message) => {
+    let text = String(message);
+    try { text = JSON.parse(text).rawError.message; } catch {}
+    if (text.startsWith('console.error:')) return;
+    errors += 1;
+    console.log(`conformance: Lynx error ${code}: ${text}`);
   });
   win.loadFile(bundle);
   if (!windowless) win.show();
