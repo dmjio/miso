@@ -24,6 +24,7 @@ const expected = [
   'invokeNode',
   'invokeNode (Promise)',
   'invokeNodeTimeout (reply)',
+  'invokeNodeTimeout (long limit)',
   'invokeNodeTimeout (no handler)',
   'invokeNodeTimeout (handler throws)',
   'callNativeModuleWith (no module)',

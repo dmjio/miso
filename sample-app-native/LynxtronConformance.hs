@@ -107,6 +107,9 @@ updateModel = \case
       sink . expect "invokeNode (Promise)" ("later" :: MisoString)
     invokeNodeTimeout 5000 "echo" ("in time" :: MisoString) $
       sink . expect "invokeNodeTimeout (reply)" ("in time" :: MisoString)
+    -- an hour is more microseconds than fit in 32 bits
+    invokeNodeTimeout 3600000 "echo" ("an hour" :: MisoString) $
+      sink . expect "invokeNodeTimeout (long limit)" ("an hour" :: MisoString)
     invokeNodeTimeout 1500 "no-such-handler" (object []) $
       sink . expectLeft "invokeNodeTimeout (no handler)"
     invokeNodeTimeout 1500 "throws" (object []) $

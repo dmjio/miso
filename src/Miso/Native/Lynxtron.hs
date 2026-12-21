@@ -144,10 +144,20 @@ invokeNodeTimeout millis name params k = onBTS >>= \bts -> when bts $ do
         already <- modifyMVar fired (\f -> pure (True, f))
         unless already (k r)
   void . forkIO $ do
-    threadDelay (millis * 1000)
+    delayMillis millis
     once . Left $
       "invokeNode: no reply to \"" <> name <> "\" after " <> ms (show millis) <> " ms"
   invokeNode name params once
+----------------------------------------------------------------------------
+-- | 'threadDelay' in milliseconds, slept a piece at a time: 'Int' is 32 bits
+-- on the JavaScript backends, so a single 'threadDelay' cannot be given more
+-- than about 35 minutes.
+delayMillis :: Int -> IO ()
+delayMillis millis
+  | millis > piece = threadDelay (piece * 1000) >> delayMillis (millis - piece)
+  | otherwise      = threadDelay (max 0 millis * 1000)
+  where
+    piece = 1000000
 ----------------------------------------------------------------------------
 -- | Fire-and-forget message to the main process:
 -- @NativeModules.bridge.send(name, params)@. Node receives it with
