@@ -46,7 +46,8 @@ import           Miso.String (MisoString, ms)
 ----------------------------------------------------------------------------
 -- | The global Lynx @NativeModules@ object.
 --
--- __N.B.__ only available on the background thread (BTS).
+-- __N.B.__ only available on the background thread (BTS); @undefined@ on the
+-- main thread.
 --
 -- Lynx core hands @NativeModules@ to bundle code as a scoped variable, and
 -- not every host also publishes it on @globalThis@ (Lynxtron 0.0.34 does
@@ -56,15 +57,21 @@ nativeModules :: IO JSVal
 nativeModules = do
   global_ <- jsg "NativeModules"
   missing <- isUndefined global_
-  if missing
+  -- @lynx.getNativeApp@ is not a function on the main thread
+  bts     <- onBTS
+  if missing && bts
     then (jsg "lynx" # "getNativeApp" $ ()) ! ("nativeModuleProxy" :: MisoString)
     else pure global_
 ----------------------------------------------------------------------------
 -- | Look up a native module by name: @NativeModules.\<name\>@.
 --
--- __N.B.__ only available on the background thread (BTS).
+-- __N.B.__ only available on the background thread (BTS); @undefined@ on the
+-- main thread.
 getNativeModule :: MisoString -> IO JSVal
-getNativeModule name = nativeModules ! name
+getNativeModule name = do
+  modules <- nativeModules
+  none    <- absent modules
+  if none then pure modules else modules ! name
 ----------------------------------------------------------------------------
 -- | Invoke a synchronous (void-returning) native-module method.
 --

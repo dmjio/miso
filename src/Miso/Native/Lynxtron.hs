@@ -35,8 +35,8 @@
 -- BTS: from the @update@ of a BTS handler (@event . static@), an 'Miso.Effect.io_',
 -- or a background-thread subscription. An effect that runs on both threads (a
 -- @mount@ action, say) is safe: on the main thread these do nothing, the
--- continuation-passing ones never call back, and 'callExposed' and its
--- variants answer 'Left'. When the bridge is missing (e.g. the same bundle on a mobile host),
+-- continuation-passing ones never call back, and 'callExposed',
+-- 'callExposedRaw' and 'getExposed' answer 'Left'. When the bridge is missing (e.g. the same bundle on a mobile host),
 -- 'invokeNode', 'callExposed' and their variants answer with 'Left', and
 -- 'sendNode' logs to the console and does nothing.
 --
@@ -253,10 +253,11 @@ callExposed path args = do
     Right v -> decoded "callExposed: unreadable result" v
 ----------------------------------------------------------------------------
 -- | Continuation-passing 'callExposed', convenient inside 'Miso.Effect.io_'.
+-- On the main thread it does nothing and the continuation never fires.
 callExposedWith
   :: FromJSON result
   => MisoString -> [Value] -> (Either MisoString result -> IO ()) -> IO ()
-callExposedWith path args k = callExposed path args >>= k
+callExposedWith path args k = onBTS >>= \bts -> when bts (callExposed path args >>= k)
 ----------------------------------------------------------------------------
 -- | 'callExposed' without the JSON step: arguments and result are JavaScript
 -- values. Exposed functions can take callbacks and return objects that have
