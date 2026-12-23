@@ -330,6 +330,8 @@ initialize events _componentParentId hydrate isRoot live _componentContext initi
             (n, sss) -> (n, ss <> sss))
           (model_, []) actions
 
+  _componentReplica <- newIORef (initializedModel, Nothing)
+
   let vcomponent = ComponentState
         { _componentKey = maybeKey
         , _componentMailbox = mailbox
@@ -906,6 +908,10 @@ data ComponentState context props model action
   -- ^ Posts the model to the MTS for cross-thread (Lynx) hydration via
   -- @MODEL_HYDRATE@. Captures the t'Miso.Types.Component'\'s 'ToJSON' instance at
   -- initialization time; a no-op unless running on the background thread ('bts').
+  , _componentReplica :: IORef (model, Maybe JSVal)
+  -- ^ Used on the MTS only: the model as last decoded from a @MODEL_HYDRATE@,
+  -- and the payload of a newer @MODEL_HYDRATE@ that has not been decoded yet.
+  -- See Note [Lazy model hydration].
   , _componentPropsPhase :: props -> props -> IO ()
   -- ^ Helper function for t'Miso.Types.Component' props changed phase.
   , _componentModelDirty :: model -> model -> Bool
@@ -2563,6 +2569,48 @@ resolveNodeRef domRef = do
   nodes  <- jsg "runtime" >>= (! "nodes")
   nodes ! ms nodeId
 -----------------------------------------------------------------------------
+-- Note [Lazy model hydration]
+-- ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+--
+-- The BTS posts its model to the MTS (@MODEL_HYDRATE@) after every render, so
+-- that main-thread handlers can read it. The MTS reads it only when it runs one
+-- of those handlers, which is rare, while the BTS may render many times a
+-- second. Decoding every payload on arrival therefore did a great deal of work
+-- that was never used, and all of it on the main thread, which also has to hand
+-- frames back to the renderer: with a large model, a slow decoder (MicroHs)
+-- and frequent updates, the renderer timed out waiting for the main thread and
+-- stopped drawing.
+--
+-- So the listener only records the newest payload (as the JS value it arrived
+-- as, unconverted) in the component's '_componentReplica', and sets the model
+-- to a thunk that decodes it when something on the MTS reads the model. A
+-- payload that is replaced before it is read is never decoded. Every reader
+-- goes through the thunk, so none of them can see a stale model.
+--
+-- The thunk refers to the cell and not to the previous model, so unread
+-- thunks do not form a chain. When a payload does not decode, the error is
+-- logged and the last model that did decode is kept, as before.
+-----------------------------------------------------------------------------
+-- | Decodes the newest @MODEL_HYDRATE@ payload in a '_componentReplica', if
+-- there is one, and returns the model. See Note [Lazy model hydration].
+decodeReplica :: FromJSON model => IORef (model, Maybe JSVal) -> IO model
+decodeReplica replica = do
+  (lastModel, pending) <- readIORef replica
+  case pending of
+    Nothing -> pure lastModel
+    Just payload -> do
+      value <- fromJSValUnchecked payload
+      model <- case fromJSON value of
+        Success m -> pure m
+        Error e -> do
+          FFI.consoleError ("[COMPONENT]: Could not decode model: " <> e)
+          pure lastModel
+      -- Clear the payload only if it is still the newest one: another
+      -- @MODEL_HYDRATE@ may have arrived while this one was decoded.
+      atomicModifyIORef' replica $ \(_, p) ->
+        ((model, if p == Just payload then Nothing else p), ())
+      pure model
+-----------------------------------------------------------------------------
 componentListener :: forall context . Eq context => IORef context -> Bool -> BTS -> IO ()
 componentListener contextRef live (BTS ctx) = void $ do
   FFI.addEventListener ctx "Miso.components" $ \msgEvent ->
@@ -2623,7 +2671,8 @@ componentListener contextRef live (BTS ctx) = void $ do
                                 parent_ <- resolveNodeRef domRef
                                 -- Recover the child's initial @props@ from the wire (the BTS ships
                                 -- them on @MOUNT@), decoded at the @props@ type recovered above.
-                                case componentComponentPayload of
+                                propsValue <- traverse fromJSValUnchecked componentComponentPayload
+                                case propsValue of
                                   Just pv | Success initProps <- (fromJSON pv :: Result props) ->
                                     -- 'contextRef' is this thread's own @context@ cell, closed
                                     -- over from 'initComponent'. Nothing is looked up: the cell
@@ -2649,13 +2698,15 @@ componentListener contextRef live (BTS ctx) = void $ do
                         case componentComponentPayload of
                           Nothing ->
                             FFI.consoleError "[COMPONENT]: No model to hydrate"
-                          Just m ->
-                            case fromJSON m :: Result model of
-                              Success newModel ->
+                          Just payload ->
+                            -- See Note [Lazy model hydration].
+                            IM.lookup componentComponentId <$> readIORef components >>= \case
+                              Nothing -> pure ()
+                              Just ComponentState { _componentReplica = replica } -> do
+                                let replica_ = replica :: IORef (model, Maybe JSVal)
+                                atomicModifyIORef' replica_ (\(m, _) -> ((m, Just payload), ()))
                                 modifyComponent componentComponentId $ do
-                                  componentModel .= newModel
-                              Error e ->
-                                FFI.consoleError ("[COMPONENT]: Could not decode model: " <> e)
+                                  componentModel .= unsafePerformIO (decodeReplica replica_)
                       -- 'READY' handled above (no deref), so GHC's long-distance
                       -- info knows it can't reach here — no catch-all needed.
                       -- 'READY_ACK' flows MTS -> BTS only (see 'readyAckListener');
@@ -2742,8 +2793,9 @@ postComponent
 postComponent _ Nothing _ _ _ _ = pure ()
 postComponent componentType_ sk@(Just _) componentId_ parentId_ model_ domRef_ = do
   ctx <- getMTSContext
+  payload <- traverse toJSVal model_
   dispatchEvent ctx "Miso.components"
-    (COMPONENT componentType_ sk componentId_ parentId_ model_ domRef_)
+    (COMPONENT componentType_ sk componentId_ parentId_ payload domRef_)
 #endif
 ----------------------------------------------------------------------------
 -- | Dispatches an t'EFFECT' message carrying a serialized @action@ across the
@@ -2853,10 +2905,11 @@ data COMPONENT = COMPONENT
   , componentComponentStaticKey :: Maybe StaticKey
   , componentComponentId :: ComponentId
   , componentComponentParentId :: ComponentId
-  , componentComponentPayload :: Maybe Value
+  , componentComponentPayload :: Maybe JSVal
   -- ^ Serialized payload carried by hydrate messages: the @model@ for
   -- 'MODEL_HYDRATE', and the initial @props@ for @MOUNT@. 'Nothing' for
-  -- 'UNMOUNT' \/ 'READY'.
+  -- 'UNMOUNT' \/ 'READY'. Kept as the JS value it arrives as: the receiver
+  -- converts it when it needs it (see Note [Lazy model hydration]).
   , componentComponentDOMRef :: Maybe DOMRef
   -- ^ Mount point for the mirrored MTS component, carried by @MOUNT@. In Lynx
   -- a @DOMRef@ is a JS object holding a single @nodeId@ field, so it serializes
