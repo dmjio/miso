@@ -75,13 +75,13 @@ fail() {
 boot_emulator() {
   echo "Booting the emulator"
   target=127.0.0.1:55555
-  # A small screen, as the runner's CPU renders it, but wide enough that the
-  # status line does not wrap and move the probes.
-  # The system closes an app whose main thread is busy for several seconds, as
+  # OpenHarmony closes an app whose main thread is busy for several seconds, as
   # MicroHs's is while it starts on a CI runner. run.sh has a factor for these
-  # limits, which it raises only without KVM.
+  # limits, but raises it only without KVM.
   sed 's/^timeout_ratio=1$/timeout_ratio=8/' "$EMULATOR/run.sh" > "$EMULATOR/run-slow.sh"
   grep -q '^timeout_ratio=8$' "$EMULATOR/run-slow.sh" || fail "run.sh has no timeout_ratio=1 to raise"
+  # The screen is small, as the CPU renders it, but wide enough that the status
+  # line does not wrap, which would move the probes.
   bash "$EMULATOR/run-slow.sh" --headless --audio none --gpu off --smp "$(nproc)" \
     --resolution 432x864 --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
   emulator_pid=$!
@@ -135,10 +135,11 @@ expect() {
 # Prints "screen WIDTH HEIGHT" and "name top bottom" for every probe color found
 # on the screen: the longest run of rows with that color in a column at 10% of
 # the width, which is inside the panels and left of their labels. For the MTS
-# read probe it also prints "read-label GREEN", how bright its label is.
+# read probe it also prints "read-label GREEN", how bright its label is. Prints
+# nothing if the screenshot failed or arrived damaged; the callers try again.
 bands() {
   screenshot "$out/screen.png" || return 0
-  python3 - "$out/screen.png" "$out/column.txt" <<'PY'
+  python3 - "$out/screen.png" "$out/column.txt" 2>> "$out/screenshot-errors.txt" <<'PY' || true
 import struct, sys, zlib
 d = open(sys.argv[1], 'rb').read()
 if d[:8] != b'\x89PNG\r\n\x1a\n':
@@ -229,6 +230,7 @@ expect_screen() {
     fi
     sleep 0.5
   done
+  echo "$found" > "$out/bands.txt"
   echo "ok: screen: $3"
 }
 
@@ -259,7 +261,7 @@ start_app
 # The background thread's line means that taps are handled.
 expect "conformance: count=0 dynamic=True last=boot" 120
 expect_screen has child "first paint shows every probe" 90
-bands > "$out/boot-bands.txt"
+cp "$out/bands.txt" "$out/boot-bands.txt"
 for probe in increment toggle dynamic paint-shell read child; do
   grep -q "^$probe " "$out/boot-bands.txt" || fail "no $probe probe on the first screen"
 done
@@ -284,7 +286,9 @@ expect_screen has painted "MTS-only background-color applied"
 # for each, so 0.74 (green 218) for 3, and 0.35 (green 162) had it read 0.
 tap read
 deadline=$((SECONDS + 30))
-until green=$(bands | awk '$1 == "read-label" { print $2 }'); [ -n "$green" ] && [ "$green" -ge 212 ] && [ "$green" -le 224 ]; do
+while :; do
+  green=$(bands | awk '$1 == "read-label" { print $2 }')
+  if [ -n "$green" ] && [ "$green" -ge 212 ] && [ "$green" -le 224 ]; then break; fi
   if [ "$SECONDS" -ge "$deadline" ]; then fail "screen: MTS read the hydrated count (label green: ${green:-none}, not 218)"; fi
   sleep 0.5
 done
