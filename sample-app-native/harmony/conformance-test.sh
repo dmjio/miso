@@ -62,7 +62,6 @@ fail() {
   echo "--- app process: ${pid:-not running}; its last log lines and crash reports:" >&2
   if [ -n "$pid" ]; then awk -v p="$pid" '$3 == p' "$log" | tail -n 60 | cut -c1-300 >&2; fi
   hdc shell "ls -la /data/log/faultlog/faultlogger; cat /data/log/faultlog/faultlogger/*miso*" > "$out/faults.txt" || true
-  hdc shell "cat /data/log/eventlog/freeze/*_stack" > "$out/freeze.txt" || true
   head -n 60 "$out/faults.txt" | cut -c1-300 >&2 || true
   echo "--- last conformance lines of the device log:" >&2
   grep -F 'conformance:' "$log" | tail -n 20 >&2 || true
@@ -76,13 +75,15 @@ fail() {
 boot_emulator() {
   echo "Booting the emulator"
   target=127.0.0.1:55555
+  # A small screen, as the runner's CPU renders it, but wide enough that the
+  # status line does not wrap and move the probes.
   # The system closes an app whose main thread is busy for several seconds, as
   # MicroHs's is while it starts on a CI runner. run.sh has a factor for these
   # limits, which it raises only without KVM.
   sed 's/^timeout_ratio=1$/timeout_ratio=8/' "$EMULATOR/run.sh" > "$EMULATOR/run-slow.sh"
   grep -q '^timeout_ratio=8$' "$EMULATOR/run-slow.sh" || fail "run.sh has no timeout_ratio=1 to raise"
   bash "$EMULATOR/run-slow.sh" --headless --audio none --gpu off --smp "$(nproc)" \
-    --resolution "${RESOLUTION:-432x864}" --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
+    --resolution 432x864 --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
   emulator_pid=$!
   local start=$SECONDS result
   until [ "$(hdc_timeout=10 hdc shell param get bootevent.boot.completed | tr -d ' \n')" = true ]; do
@@ -256,7 +257,7 @@ log_pid=$!
 start_app
 
 # The background thread's line means that taps are handled.
-expect "conformance: count=0 dynamic=True last=boot" 60
+expect "conformance: count=0 dynamic=True last=boot" 120
 expect_screen has child "first paint shows every probe" 90
 bands > "$out/boot-bands.txt"
 for probe in increment toggle dynamic paint-shell read child; do

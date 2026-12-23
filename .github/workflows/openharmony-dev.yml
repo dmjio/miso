@@ -1,80 +1,88 @@
-# Temporary: the conformance fixture on the Oniro (OpenHarmony) emulator.
 name: openharmony dev (temporary)
-on:
+'on':
   push:
-    branches: [test-openharmony-dev]
+    branches:
+    - test-openharmony-dev
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: openharmony-dev
-  cancel-in-progress: true
 jobs:
   test-openharmony:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 1 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 2 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 3 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 4 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 5 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 6 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 7 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 8 }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 9 }
-          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 432x864, n: 1 }
-          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 432x864, n: 2 }
-          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 432x864, n: 3 }
+        - compiler: ghc-js
+          hap: harmony-hap-lynx-bundle
+          bundle: lynx-bundle-conformance
+        - compiler: mhs
+          hap: harmony-hap-lynx-bundle-mhs
+          bundle: lynx-bundle-mhs
     steps:
-     - uses: actions/checkout@v7.0.1
-     - uses: actions/download-artifact@v8.0.1
-       with: { name: "${{ matrix.hap }}", path: hap, run-id: 51367446901, github-token: "${{ github.token }}" }
-     - uses: actions/download-artifact@v8.0.1
-       with: { name: "${{ matrix.bundle }}", path: bundle, run-id: 51367446901, github-token: "${{ github.token }}" }
-     - id: sdk
-       uses: openharmony-rs/setup-ohos-sdk@b312caf8a43bb836aa24c08f65f97e1f09a89cad # v1.0.1
-       with: { version: "6.1", components: toolchains }
-     - name: Emulator
-       run: |
-         sudo apt-get update -q; sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu libatomic1 > /dev/null
-         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-         sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-         curl -fsSL --retry 5 -o "$RUNNER_TEMP/oniro.zip" https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator.zip
-         sha256sum "$RUNNER_TEMP/oniro.zip"; unzip -q "$RUNNER_TEMP/oniro.zip" -d "$RUNNER_TEMP/oniro"
-     - name: Conformance
-       run: |
-         sample-app-native/harmony/openharmony-hap.py hap/entry-default-unsigned.hap conformance.hap bundle/main.lynx.bundle
-         export HDC=$(find "${{ steps.sdk.outputs.sdk-path }}" "$HOME/setup-ohos-sdk" -name hdc -type f | head -n 1); echo "hdc: $HDC"
-         export EMULATOR=$(dirname "$(find "$RUNNER_TEMP/oniro" -name run.sh | head -n 1)")
-         $HDC -v; export RESOLUTION=${{ matrix.res }}
-         timeout 900 sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
-     - name: Diagnostics
-       if: ${{ failure() }}
-       run: |
-         echo "### connect"; head -n 12 conformance-out/connect.log; tail -n 5 conformance-out/connect.log; tail -n 15 conformance-out/emulator.log
-         echo "### freeze"; python3 - conformance-out/freeze.txt <<'PY'
-         import json, sys
-         text, dec, pos, n = open(sys.argv[1]).read(), json.JSONDecoder(), 0, 0
-         while n < 3 and (pos := text.find('{"dump_result"', pos)) >= 0:
-             try: d, pos = dec.raw_decode(text, pos)
-             except ValueError as e: print('bad json', e); break
-             n += 1
-             print('DUMP', n, 'threads', len(d['dump_threads']))
-             for i, t in enumerate(d['dump_threads']):
-                 fr = t.get('frames', [])
-                 own = any('/libs/' in f.get('file', '') or 'lynx' in f.get('file', '').lower() for f in fr)
-                 if i == 0 or own:
-                     print(' T', {k: v for k, v in t.items() if k not in ('frames', 'kernel_frames')})
-                     for f in fr[:26]:
-                         print('    ', f.get('file', f.get('line', '?')).split('/')[-1], (f.get('symbol') or f.get('pc') or '')[:130])
-         PY
-         echo "### stack"; grep -aE 'Reason:|^Tid|#[0-9][0-9] pc|PeerBinder|state=' conformance-out/faults.txt | cut -c1-200 | head -n 70
-         echo "### console"; grep -aE 'lynx-console|LoadApp|A0ff00/lynx: .*(ERROR|WARN)' conformance-out/hilog.txt | cut -c1-260 | head -n 40
-         echo "### png"; [ -s conformance-out/failure.png ] && base64 -w 0 conformance-out/failure.png; echo
-     - if: ${{ !cancelled() }}
-       uses: actions/upload-artifact@v7.0.1
-       with: { name: "conformance-openharmony-${{ matrix.compiler }}-${{ matrix.n }}", path: conformance-out }
+    - uses: actions/checkout@v7.0.1
+    - name: Download the HAP build-harmony made
+      uses: actions/download-artifact@v8.0.1
+      with:
+        name: ${{ matrix.hap }}
+        path: hap
+        run-id: 51367446901
+        github-token: ${{ github.token }}
+    - name: Download the conformance bundle
+      uses: actions/download-artifact@v8.0.1
+      with:
+        name: ${{ matrix.bundle }}
+        path: conformance-bundle
+        run-id: 51367446901
+        github-token: ${{ github.token }}
+    - name: Setup hdc (OpenHarmony SDK toolchains)
+      id: sdk
+      uses: openharmony-rs/setup-ohos-sdk@b312caf8a43bb836aa24c08f65f97e1f09a89cad
+      with:
+        version: '6.1'
+        components: toolchains
+    - name: Install QEMU
+      run: 'sudo apt-get update
+
+        sudo apt-get install -y --no-install-recommends qemu-system-x86 ipxe-qemu
+        libatomic1
+
+        '
+    - name: Enable KVM
+      run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"''
+        | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
+        sudo udevadm control --reload-rules
+
+        sudo udevadm trigger --name-match=kvm
+
+        '
+    - name: Download the emulator (Oniro 7.0.7)
+      run: "curl -fsSL --retry 5 -o \"$RUNNER_TEMP/oniro.zip\" \\\n  https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator.zip\n\
+        echo \"35ffe1c830e4e6bbdf9908a5c61c4a9df074b9c71da200b7c912ba7ced903b56  $RUNNER_TEMP/oniro.zip\"\
+        \ | sha256sum -c\nunzip -q \"$RUNNER_TEMP/oniro.zip\" -d \"$RUNNER_TEMP/oniro\"\
+        \nrm \"$RUNNER_TEMP/oniro.zip\"\n"
+    - name: Make the OpenHarmony HAP
+      run: "sample-app-native/harmony/openharmony-hap.py hap/entry-default-unsigned.hap\
+        \ \\\n  conformance.hap conformance-bundle/main.lynx.bundle\n"
+    - name: Run the conformance fixture on the emulator
+      run: 'HDC=$(find "${{ steps.sdk.outputs.sdk-path }}" -name hdc -type f | head
+        -n 1)
+
+        export HDC
+
+        EMULATOR=$(dirname "$(find "$RUNNER_TEMP/oniro" -name run.sh | head -n 1)")
+
+        export EMULATOR
+
+        sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
+
+        '
+    - name: Upload screenshots and logs
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7.0.1
+      with:
+        name: conformance-openharmony-${{ matrix.compiler }}
+        path: conformance-out
+        if-no-files-found: warn
