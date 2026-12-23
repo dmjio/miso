@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 # Runs the conformance fixture (sample-app-native/Conformance.hs) in the
-# HarmonyOS host on an OpenHarmony emulator, taps every probe, and checks the
-# result of each tap through the `conformance: ...` lines the app logs and a few
-# screen colors, like ../android/conformance-test.sh.
+# HarmonyOS host on Huawei's emulator, taps every probe, and checks the result
+# of each tap through the `conformance: ...` lines the app logs and a few screen
+# colors, like ../android/conformance-test.sh.
 #
 #   conformance-test.sh HAP [OUT_DIR]
 #
-# HAP is an OpenHarmony HAP with the conformance bundle, from
-# openharmony-hap.py. OUT_DIR (default: conformance-out) receives screenshots,
-# the device log and the emulator's log.
+# HAP is the host built with a conformance bundle. OUT_DIR (default:
+# conformance-out) receives screenshots, the device log and the emulator's log.
 #
-# EMULATOR is the directory of an unpacked Oniro emulator, a QEMU build of
-# OpenHarmony (github.com/eclipse-oniro4openharmony/device_board_oniro
-# releases): the script boots it headless (needs KVM and qemu-system-x86_64) and
-# stops it at the end. Without EMULATOR it uses the device hdc is connected to.
-# hdc, from the HarmonyOS or OpenHarmony SDK, is on the PATH or in HDC.
+# EMULATOR is the emulator directory of Huawei's command-line tools (26.0.0 or
+# later on Linux) and IMAGES the directory `Emulator -install -imageRoot` put
+# the OS_VERSION phone image in: the script creates an emulator, boots it
+# without a window (needs KVM) and deletes it at the end. Without EMULATOR it
+# uses the device hdc is connected to. hdc is on the PATH or in HDC.
 set -euo pipefail
 
 hap=${1:?usage: conformance-test.sh HAP [OUT_DIR]}
@@ -30,6 +29,7 @@ log="$out/hilog.txt"
 target=
 emulator_pid=
 log_pid=
+instances=
 touch "$log"
 
 # hdc reads stdin and ends lines with CRLF.
@@ -43,7 +43,8 @@ cleanup() {
     kill "$emulator_pid" 2>/dev/null || true
     wait "$emulator_pid" 2>/dev/null || true
   fi
-  "$hdc_bin" kill >/dev/null 2>&1 || true
+  timeout 20 "$hdc_bin" kill >/dev/null 2>&1 || true
+  if [ -n "$instances" ]; then rm -rf "$instances"; fi
 }
 trap cleanup EXIT
 
@@ -56,6 +57,11 @@ screenshot() {
 fail() {
   echo "FAIL: $*" >&2
   screenshot "$out/failure.png" || true
+  local pid
+  pid=$(hdc shell pidof "$package" | tr -d ' \n' || true)
+  echo "--- app process: ${pid:-not running}; its last log lines and crash reports:" >&2
+  if [ -n "$pid" ]; then awk -v p="$pid" '$3 == p' "$log" | tail -n 60 | cut -c1-300 >&2; fi
+  hdc shell "cat /data/log/faultlog/faultlogger/*miso*" | head -n 80 >&2 || true
   echo "--- last conformance lines of the device log:" >&2
   grep -F 'conformance:' "$log" | tail -n 20 >&2 || true
   if [ -s "$out/column.txt" ]; then
@@ -66,24 +72,29 @@ fail() {
 }
 
 boot_emulator() {
-  echo "Booting the emulator"
-  target=127.0.0.1:55555
-  # Without a USB bus, as on a CI runner, hdc's server still starts.
-  bash "$EMULATOR/run.sh" --headless --audio none --gpu off --smp "$(nproc)" \
-    --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
+  echo "Booting $OS_VERSION"
+  target=127.0.0.1:10001
+  instances=$(mktemp -d)
+  # A small screen (360x800 vp), as the runner's CPU renders it.
+  "$EMULATOR/Emulator" -create conformance -deviceType phone -osVersion "$OS_VERSION" \
+    -instancePath "$instances" -imageRoot "$IMAGES" -screen "720 1600 320 6.2" \
+    -memory 4 -storage 6 < /dev/null > "$out/emulator.log" 2>&1 || { cat "$out/emulator.log" >&2; exit 1; }
+  QT_QPA_PLATFORM=offscreen LD_PRELOAD=${EMULATOR_PRELOAD:-} \
+    "$EMULATOR/Emulator" -start conformance -noWindow -bootMode coldboot -hdcPort 10001 \
+    -instancePath "$instances" -imageRoot "$IMAGES" >> "$out/emulator.log" 2>&1 < /dev/null &
   emulator_pid=$!
-  local deadline=$((SECONDS + 600))
+  local start=$SECONDS
   until [ "$(hdc shell param get bootevent.boot.completed | tr -d ' \n')" = true ]; do
     if ! kill -0 "$emulator_pid" 2>/dev/null; then
-      tail -n 30 "$out/emulator.log" >&2
+      tail -n 60 "$out/emulator.log" >&2
       emulator_pid=
       fail "the emulator exited"
     fi
-    if [ "$SECONDS" -ge "$deadline" ]; then fail "the emulator did not boot in 10 minutes"; fi
-    "$hdc_bin" tconn "$target" > /dev/null 2>&1 < /dev/null || true
+    if [ $((SECONDS - start)) -ge 600 ]; then fail "the emulator did not boot in 10 minutes"; fi
+    timeout 20 "$hdc_bin" tconn "$target" > /dev/null 2>&1 < /dev/null || true
     sleep 3
   done
-  echo "Emulator booted after ${SECONDS}s"
+  echo "Emulator booted in $((SECONDS - start))s"
 }
 
 # Starts the app. The system refuses while the lock screen is up, which goes
@@ -93,7 +104,7 @@ start_app() {
   while :; do
     hdc shell power-shell wakeup > /dev/null || true
     hdc shell power-shell timeout -o 86400000 > /dev/null || true
-    hdc shell uinput -T -m 180 600 180 100 300 > /dev/null || true
+    hdc shell uinput -T -m 360 1400 360 300 300 > /dev/null || true
     sleep 1
     result=$(hdc shell aa start -a "$ability" -b "$package" || true)
     if grep -q 'start ability successfully' <<< "$result"; then break; fi
