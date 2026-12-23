@@ -1,0 +1,53 @@
+# Temporary: the conformance fixture on the Oniro (OpenHarmony) emulator.
+name: openharmony dev (temporary)
+on:
+  push:
+    branches: [test-openharmony-dev]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: openharmony-dev
+  cancel-in-progress: true
+jobs:
+  test-openharmony:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance }
+          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs }
+    steps:
+     - uses: actions/checkout@v7.0.1
+     - uses: actions/download-artifact@v8.0.1
+       with: { name: "${{ matrix.hap }}", path: hap, run-id: 51367446901, github-token: "${{ github.token }}" }
+     - uses: actions/download-artifact@v8.0.1
+       with: { name: "${{ matrix.bundle }}", path: bundle, run-id: 51367446901, github-token: "${{ github.token }}" }
+     - id: sdk
+       uses: openharmony-rs/setup-ohos-sdk@b312caf8a43bb836aa24c08f65f97e1f09a89cad # v1.0.1
+       with: { version: "6.1", components: toolchains }
+     - name: Emulator
+       run: |
+         sudo apt-get update -q; sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu libatomic1 > /dev/null
+         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+         sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+         curl -fsSL --retry 5 -o "$RUNNER_TEMP/oniro.zip" https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator.zip
+         sha256sum "$RUNNER_TEMP/oniro.zip"; unzip -q "$RUNNER_TEMP/oniro.zip" -d "$RUNNER_TEMP/oniro"
+     - name: Conformance
+       run: |
+         sample-app-native/harmony/openharmony-hap.py hap/entry-default-unsigned.hap conformance.hap bundle/main.lynx.bundle
+         export HDC=$(find "${{ steps.sdk.outputs.sdk-path }}" "$HOME/setup-ohos-sdk" -name hdc -type f | head -n 1); echo "hdc: $HDC"
+         export EMULATOR=$(dirname "$(find "$RUNNER_TEMP/oniro" -name run.sh | head -n 1)")
+         sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
+     - name: Diagnostics
+       if: ${{ failure() }}
+       run: |
+         echo "### lynx"; grep -aE 'lynx-console|[lL]ynx.*(ERROR|WARNING)' conformance-out/hilog.txt | cut -c1-300 | head -n 40
+         echo "### process"; grep -aiE 'miso' conformance-out/hilog.txt | grep -aiE 'pid|exit|died|crash|fault|kill|error|fail|exception' | grep -avE 'HOME|SCB:|ICON' | cut -c1-300 | head -n 60
+         echo "### js"; grep -aE 'JSAPP|ArkCompiler|NAPI|MUSL-LDSO|jsError|TypeError|ReferenceError|Cannot find' conformance-out/hilog.txt | cut -c1-300 | head -n 50
+         echo "### png"; [ -s conformance-out/failure.png ] && base64 -w 0 conformance-out/failure.png; echo
+     - if: ${{ !cancelled() }}
+       uses: actions/upload-artifact@v7.0.1
+       with: { name: "conformance-openharmony-${{ matrix.compiler }}", path: conformance-out }
