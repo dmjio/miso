@@ -46,9 +46,11 @@ jobs:
        if: ${{ failure() }}
        run: |
          echo "### connect"; head -n 12 conformance-out/connect.log; tail -n 5 conformance-out/connect.log; tail -n 15 conformance-out/emulator.log
-         echo "### lynx"; grep -aE 'lynx-console|[lL]ynx.*(ERROR|WARNING)' conformance-out/hilog.txt | cut -c1-300 | head -n 40
-         echo "### process"; grep -aiE 'miso' conformance-out/hilog.txt | grep -aiE 'pid|exit|died|crash|fault|kill|error|fail|exception' | grep -avE 'HOME|SCB:|ICON' | cut -c1-300 | head -n 60
-         echo "### js"; grep -aE 'JSAPP|ArkCompiler|NAPI|MUSL-LDSO|jsError|TypeError|ReferenceError|Cannot find' conformance-out/hilog.txt | cut -c1-300 | head -n 50
+         echo "### ldso"; P=$(grep -aoE 'Add io.dmj.miso,pid=[0-9]+' conformance-out/hilog.txt | tail -n 1 | grep -oE '[0-9]+$'); echo "pid $P"
+         awk -v p="$P" '$3 == p' conformance-out/hilog.txt | grep -aiE 'LDSO|dlopen|lynx|symbol|NMM|sign' | cut -c1-330 | head -n 50
+         echo "### needed"; mkdir -p x; unzip -qo conformance.hap 'libs/x86_64/*' -d x
+         for so in x/libs/x86_64/*.so; do echo "$(basename $so): $(readelf -d $so | grep NEEDED | grep -oE '\[[^]]+' | tr -d '[' | tr '\n' ' ')"; done
+         SDK=${{ steps.sdk.outputs.sdk-path }}; ls $SDK
          echo "### png"; [ -s conformance-out/failure.png ] && base64 -w 0 conformance-out/failure.png; echo
      - if: ${{ !cancelled() }}
        uses: actions/upload-artifact@v7.0.1

@@ -246,7 +246,7 @@ log_pid=$!
 start_app
 
 # The background thread's line means that taps are handled.
-expect "conformance: count=0 dynamic=True last=boot" 120
+expect "conformance: count=0 dynamic=True last=boot" 30
 expect_screen has child "first paint shows every probe"
 bands > "$out/boot-bands.txt"
 for probe in increment toggle dynamic paint-shell read child; do
