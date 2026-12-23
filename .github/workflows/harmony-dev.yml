@@ -1,62 +1,37 @@
+# Temporary: does Huawei's own emulator image download work on a GitHub runner?
+# Runs the official command as it is, with no locale or proxy changes.
 name: harmony dev (temporary)
 on:
   push:
     branches: [test-harmony-dev]
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: harmony-dev
   cancel-in-progress: true
 jobs:
-  hdc:
-    runs-on: ubuntu-latest
-    steps:
-     - uses: ErBWs/setup-ohos@4dbb63025116eb6165ceac58a4bf47cbdc5ac721 # v2.0.0
-       with:
-         version: 26.0.1.450
-     - run: |
-         T=$HOS_SDK_HOME/default/openharmony/toolchains
-         ls -la "$T"; ldd "$T/hdc" || true
-         mkdir hdc && cp -L "$T/hdc" "$T"/libusb_shared.so hdc/
-     - uses: actions/upload-artifact@v7.0.1
-       with: { name: hdc, path: hdc }
-  test-harmony:
-    needs: hdc
+  huawei-image-download:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs }
     steps:
-     - uses: actions/checkout@v7.0.1
-     - uses: actions/download-artifact@v8.0.1
-       with: { name: hdc, path: hdc }
-     - uses: actions/download-artifact@v8.0.1
-       with: { name: "${{ matrix.hap }}", path: hap, run-id: 51367446901, github-token: "${{ github.token }}" }
-     - uses: actions/download-artifact@v8.0.1
-       with: { name: "${{ matrix.bundle }}", path: bundle, run-id: 51367446901, github-token: "${{ github.token }}" }
-     - run: |
-         df -h / /mnt; nproc; free -g
-         unzip -l hap/*.hap | grep -E '\.so|module.json|pack.info|abc|bundle'
-         unzip -p hap/*.hap module.json; echo; unzip -p hap/*.hap pack.info
-     - run: sample-app-native/harmony/openharmony-hap.py hap/entry-default-unsigned.hap conformance.hap bundle/main.lynx.bundle
-     - run: |
-         sudo chmod 666 /dev/kvm
-         sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu
-     - run: |
-         curl -fsSL --retry 5 -o emulator.zip https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator.zip
-         sha256sum emulator.zip; unzip -l emulator.zip; unzip -q emulator.zip -d emulator; rm emulator.zip
-     - run: |
-         chmod +x hdc/hdc
-         export HDC=$PWD/hdc/hdc LD_LIBRARY_PATH=$PWD/hdc
-         export EMULATOR=$(dirname "$(find "$PWD/emulator" -name run.sh | head -n 1)")
-         sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
-     - if: ${{ !cancelled() }}
-       run: tail -n 60 conformance-out/emulator.log; grep -iE 'conformance|lynx|miso' conformance-out/hilog.txt | cut -c1-400 | head -n 150; ls -la conformance-out
-     - if: ${{ !cancelled() }}
-       uses: actions/upload-artifact@v7.0.1
-       with: { name: "conformance-harmony-${{ matrix.compiler }}", path: conformance-out }
+     - name: Unpack the emulator from the tools build-harmony uses
+       run: |
+         B=https://github.com/ErBWs/ohos-sdk/releases/download/26.0.1.450/ohos-sdk-linux-amd64.tar.gz
+         for p in aa ab; do curl -fsSL --retry 3 $B.$p; done | tar -xzf - command-line-tools/emulator
+         sudo apt-get update -q
+         sudo apt-get install -yq --no-install-recommends libatomic1 libpulse0 libegl1 libgbm1 libgl1 libfontconfig1 libfreetype6 libglib2.0-0 > /dev/null
+     - name: Ask Huawei for the image
+       working-directory: command-line-tools/emulator
+       run: |
+         set +e
+         locale | head -n 2; df -h / | tail -n 1; ls -l /dev/kvm
+         ldd ./Emulator | grep 'not found'
+         ./Emulator -license accept < /dev/null | tail -n 1
+         echo '--- imageList'
+         ./Emulator -imageList -deviceType phone < /dev/null 2>&1 | tee list.txt
+         version=$(grep -o '"osVersion": *"[^"]*"' list.txt | cut -d'"' -f4 | tail -n 1)
+         mkdir -p "$RUNNER_TEMP/images"
+         echo "--- install ${version:=HarmonyOS 6.1.1(24)}"
+         timeout 1800 ./Emulator -install -deviceType phone -osVersion "$version" -imageRoot "$RUNNER_TEMP/images" -force < /dev/null 2>&1 | tr '\r' '\n' | tail -n 30
+         echo "exit ${PIPESTATUS[0]}"
+         du -sh "$RUNNER_TEMP/images"; find "$RUNNER_TEMP/images" -type f | head -n 30
