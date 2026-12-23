@@ -46,6 +46,7 @@ const expected = [
 
 const results = new Map();
 let errors = 0;
+let ignored = 0;
 let win = null;
 let finished = false;
 
@@ -58,7 +59,7 @@ function finish(reason) {
     console.log(`conformance: ${results.has(name) ? 'failed' : 'never reported'}: ${name}`);
   }
   console.log(`conformance: ${expected.length - failed.length}/${expected.length} probes passed`
-    + `, ${errors} Lynx errors`
+    + `, ${errors} Lynx errors, ${ignored} console.error ignored`
     + ` (${process.platform}-${process.arch}, node ${process.versions.node})`);
   app.exit(failed.length === 0 && errors === 0 ? 0 : 1);
 }
@@ -103,15 +104,18 @@ app.whenReady().then(() => {
     windowless,
     lynxPreference: { preload: path.join(__dirname, 'conformance-preload.js') },
   });
-  // Lynx reports an uncaught exception on either thread here (the event is
-  // not documented; Lynxtron's own specs use it). The probes cannot stand in
-  // for this: they run on the background thread and all pass while the main
-  // thread's Haskell runtime is dead. console.error arrives the same way and
-  // is not a failure.
+  // Lynx reports uncaught JavaScript exceptions here (the event is not
+  // documented; Lynxtron's own specs use it). Under MicroHs one of those stops
+  // the Haskell runtime of the thread it happens on, and the probes cannot
+  // stand in for this: they run on the background thread and all pass while
+  // the main thread's runtime is dead. It is not a complete net: a GHC-JS
+  // thread killed by a JavaScript exception and an uncaught Haskell exception
+  // are not reported. console.error arrives the same way and is not a failure;
+  // counting it shows the event is wired up (the GHC-JS bundle logs one).
   win.on('receive-lynx-window-error', (_event, _type, code, message) => {
     let text = String(message);
-    try { text = JSON.parse(text).rawError.message; } catch {}
-    if (text.startsWith('console.error:')) return;
+    try { text = String(JSON.parse(text).rawError.message); } catch {}
+    if (text.startsWith('console.error:')) { ignored += 1; return; }
     errors += 1;
     console.log(`conformance: Lynx error ${code}: ${text}`);
   });
