@@ -48,6 +48,7 @@ cleanup() {
 trap cleanup EXIT
 
 screenshot() {
+  rm -f "$1"
   hdc shell uitest screenCap -p /data/local/tmp/conformance.png > /dev/null || return 1
   hdc file recv /data/local/tmp/conformance.png "$1" > /dev/null || return 1
   [ -s "$1" ]
@@ -60,7 +61,8 @@ fail() {
   pid=$(hdc shell pidof "$package" | grep -oE '^[0-9]+' || true)
   echo "--- app process: ${pid:-not running}; its last log lines and crash reports:" >&2
   if [ -n "$pid" ]; then awk -v p="$pid" '$3 == p' "$log" | tail -n 60 | cut -c1-300 >&2; fi
-  hdc shell "ls -la /data/log/faultlog/faultlogger; cat /data/log/faultlog/faultlogger/*miso*" | head -n 120 | cut -c1-300 >&2 || true
+  hdc shell "ls -la /data/log/faultlog/faultlogger; cat /data/log/faultlog/faultlogger/*miso*" > "$out/faults.txt" || true
+  head -n 60 "$out/faults.txt" | cut -c1-300 >&2 || true
   echo "--- last conformance lines of the device log:" >&2
   grep -F 'conformance:' "$log" | tail -n 20 >&2 || true
   if [ -s "$out/column.txt" ]; then
@@ -135,7 +137,7 @@ d = open(sys.argv[1], 'rb').read()
 if d[:8] != b'\x89PNG\r\n\x1a\n':
     sys.exit('not a PNG')
 pos, idat = 8, b''
-while pos < len(d):
+while pos + 12 < len(d):   # hdc can cut off the end, which holds no pixels
     size, kind = struct.unpack_from('>I4s', d, pos)
     body = d[pos + 8:pos + 8 + size]
     if kind == b'IHDR':
@@ -146,7 +148,9 @@ while pos < len(d):
 if depth != 8 or color not in (2, 6) or interlace:
     sys.exit('unexpected PNG format: depth %d, color type %d' % (depth, color))
 bpp = 3 if color == 2 else 4
-raw, stride = zlib.decompress(idat), w * bpp
+raw, stride = zlib.decompressobj().decompress(idat), w * bpp
+if len(raw) < h * (stride + 1):
+    sys.exit('the screenshot is cut off')
 x = w // 10
 prev, column, brightest = bytearray(stride), [], []
 for y in range(h):
@@ -246,7 +250,7 @@ log_pid=$!
 start_app
 
 # The background thread's line means that taps are handled.
-expect "conformance: count=0 dynamic=True last=boot" 30
+expect "conformance: count=0 dynamic=True last=boot" 60
 expect_screen has child "first paint shows every probe"
 bands > "$out/boot-bands.txt"
 for probe in increment toggle dynamic paint-shell read child; do

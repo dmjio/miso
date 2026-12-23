@@ -19,6 +19,8 @@ jobs:
         include:
           - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 360x720 }
           - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 720x1440 }
+          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 360x720 }
+          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 720x1440 }
     steps:
      - uses: actions/checkout@v7.0.1
      - uses: actions/download-artifact@v8.0.1
@@ -46,12 +48,9 @@ jobs:
        if: ${{ failure() }}
        run: |
          echo "### connect"; head -n 12 conformance-out/connect.log; tail -n 5 conformance-out/connect.log; tail -n 15 conformance-out/emulator.log
-         echo "### ldso"; P=$(grep -aoE 'Add io.dmj.miso,pid=[0-9]+' conformance-out/hilog.txt | tail -n 1 | grep -oE '[0-9]+$'); echo "pid $P"
-         awk -v p="$P" '$3 == p' conformance-out/hilog.txt | grep -aiE 'LDSO|dlopen|lynx|symbol|NMM|sign' | cut -c1-330 | head -n 50
-         echo "### needed"; mkdir -p x; unzip -qo conformance.hap 'libs/x86_64/*' -d x
-         for so in x/libs/x86_64/*.so; do echo "$(basename $so): $(readelf -d $so | grep NEEDED | grep -oE '\[[^]]+' | tr -d '[' | tr '\n' ' ')"; done
-         SDK=${{ steps.sdk.outputs.sdk-path }}; ls $SDK
+         echo "### stack"; grep -aE -A28 '^Tid:.*(miso|lynx|Lynx)' conformance-out/faults.txt | cut -c1-220 | head -n 90
+         echo "### console"; grep -aE 'lynx-console|THREAD_BLOCK|MTS|LoadApp' conformance-out/hilog.txt | cut -c1-260 | head -n 40
          echo "### png"; [ -s conformance-out/failure.png ] && base64 -w 0 conformance-out/failure.png; echo
      - if: ${{ !cancelled() }}
        uses: actions/upload-artifact@v7.0.1
-       with: { name: "conformance-openharmony-${{ matrix.compiler }}", path: conformance-out }
+       with: { name: "conformance-openharmony-${{ matrix.compiler }}-${{ matrix.res }}", path: conformance-out }
