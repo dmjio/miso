@@ -1,0 +1,62 @@
+name: harmony dev (temporary)
+on:
+  push:
+    branches: [test-harmony-dev]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: harmony-dev
+  cancel-in-progress: true
+jobs:
+  hdc:
+    runs-on: ubuntu-latest
+    steps:
+     - uses: ErBWs/setup-ohos@4dbb63025116eb6165ceac58a4bf47cbdc5ac721 # v2.0.0
+       with:
+         version: 26.0.1.450
+     - run: |
+         T=$HOS_SDK_HOME/default/openharmony/toolchains
+         ls -la "$T"; ldd "$T/hdc" || true
+         mkdir hdc && cp -L "$T/hdc" "$T"/libusb_shared.so hdc/
+     - uses: actions/upload-artifact@v7.0.1
+       with: { name: hdc, path: hdc }
+  test-harmony:
+    needs: hdc
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance }
+          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs }
+    steps:
+     - uses: actions/checkout@v7.0.1
+     - uses: actions/download-artifact@v8.0.1
+       with: { name: hdc, path: hdc }
+     - uses: actions/download-artifact@v8.0.1
+       with: { name: "${{ matrix.hap }}", path: hap, run-id: 51367446901, github-token: "${{ github.token }}" }
+     - uses: actions/download-artifact@v8.0.1
+       with: { name: "${{ matrix.bundle }}", path: bundle, run-id: 51367446901, github-token: "${{ github.token }}" }
+     - run: |
+         df -h / /mnt; nproc; free -g
+         unzip -l hap/*.hap | grep -E '\.so|module.json|pack.info|abc|bundle'
+         unzip -p hap/*.hap module.json; echo; unzip -p hap/*.hap pack.info
+     - run: sample-app-native/harmony/openharmony-hap.py hap/entry-default-unsigned.hap conformance.hap bundle/main.lynx.bundle
+     - run: |
+         sudo chmod 666 /dev/kvm
+         sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu
+     - run: |
+         curl -fsSL --retry 5 -o emulator.zip https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator.zip
+         sha256sum emulator.zip; unzip -l emulator.zip; unzip -q emulator.zip -d emulator; rm emulator.zip
+     - run: |
+         chmod +x hdc/hdc
+         export HDC=$PWD/hdc/hdc LD_LIBRARY_PATH=$PWD/hdc
+         export EMULATOR=$(dirname "$(find "$PWD/emulator" -name run.sh | head -n 1)")
+         sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
+     - if: ${{ !cancelled() }}
+       run: tail -n 60 conformance-out/emulator.log; grep -iE 'conformance|lynx|miso' conformance-out/hilog.txt | cut -c1-400 | head -n 150; ls -la conformance-out
+     - if: ${{ !cancelled() }}
+       uses: actions/upload-artifact@v7.0.1
+       with: { name: "conformance-harmony-${{ matrix.compiler }}", path: conformance-out }
