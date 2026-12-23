@@ -41,6 +41,16 @@ rec {
       styles = ./sample-app-native/conformance.css;
     };
 
+  # Self-checking fixture for Miso.Native.Lynxtron; run it with
+  # sample-app-native/desktop/conformance.js.
+  sample-app-native-lynxtron-conformance-bundle =
+    pkgs.mkLynxBundle {
+      name = "sample-app-native-lynxtron-conformance-bundle";
+      jsDrv = pkgs.pkgsCross.ghcjs.haskell.packages.ghcNative.sample-app-native;
+      exeName = "app-native-lynxtron-conformance";
+      styles = ./sample-app-native/conformance.css;
+    };
+
   # The same conformance fixture compiled by MicroHs instead of GHC-JS
   # (pkgs.sample-app-native-mhs, see nix/mhs/default.nix).
   sample-app-native-mhs-bundle =
@@ -48,6 +58,15 @@ rec {
       name = "sample-app-native-mhs-bundle";
       jsDrv = pkgs.sample-app-native-mhs;
       exeName = "app-native-conformance";
+      styles = ./sample-app-native/conformance.css;
+    };
+
+  # The Miso.Native.Lynxtron fixture compiled by MicroHs.
+  sample-app-native-lynxtron-conformance-mhs-bundle =
+    pkgs.mkLynxBundle {
+      name = "sample-app-native-lynxtron-conformance-mhs-bundle";
+      jsDrv = pkgs.sample-app-native-lynxtron-mhs;
+      exeName = "app-native-lynxtron-conformance";
       styles = ./sample-app-native/conformance.css;
     };
 
@@ -206,7 +225,7 @@ rec {
   # Same as playwright-wasm, but miso and the integration tests are built with
   # MicroHs (mhs), see nix/mhs/default.nix.  playwright-mhs uses the mhs
   # target browser (WebAssembly), playwright-mhs-js browser_js (JavaScript).
-  inherit (pkgs) microhs microhs-packages miso-mhs miso-native-mhs sample-app-native-mhs sample-app-mhs-bundle miso-tests-mhs-bundle miso-tests-mhs-js-bundle;
+  inherit (pkgs) microhs microhs-packages miso-mhs miso-native-mhs sample-app-native-mhs sample-app-native-lynxtron-mhs sample-app-mhs-bundle miso-tests-mhs-bundle miso-tests-mhs-js-bundle;
   playwright-mhs = pkgs.writeScriptBin "playwright" ''
     #!${pkgs.stdenv.shell}
     export PLAYWRIGHT_BROWSERS_PATH=${pkgs.playwright-driver.browsers}

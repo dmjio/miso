@@ -6,6 +6,21 @@ All notable changes to `miso` are documented here.
 
 ### Added
 
+- **Lynxtron desktop bridge.** New `Miso.Native.Lynxtron` module binding the
+  card ↔ Node.js bridge of [Lynxtron](https://github.com/lynx-family/lynxtron),
+  the Electron-style desktop host for Lynx bundles: `invokeNode` /
+  `invokeNodeTimeout` / `sendNode` (card → main process), `nodeEventSub` /
+  `nodeEventSubArgs` (`sendGlobalEvent` → `Sub`), `callExposed` /
+  `callExposedRaw` / `getExposed` (`contextBridge.exposeInLynxBTS` values and
+  functions, Promise-aware), and `isLynxtron`. Bundles built with
+  `mkLynxBundle` load in Lynxtron unchanged. On the main thread these, and
+  `callNativeModule` / `callNativeModuleWith`, do nothing, so they are safe in
+  an effect that runs on both threads (a `mount` action); before, the call
+  threw there, which under MicroHs stopped the main-thread runtime.
+  Sample: `app-native-lynxtron` + `sample-app-native/desktop/` host, built
+  with `nix build .#sample-app-native-lynxtron-bundle`. The self-checking
+  `app-native-lynxtron-conformance` fixture probes every function of the
+  module, failure paths included.
 - **`freeCallback`** (`Miso.DSL`). Frees a callback created by
   `syncCallback`, `asyncCallback` or one of their variants:
   `freeCallback :: JSVal -> IO ()`. The callback constructors return a bare

@@ -355,7 +355,7 @@
 --
 --   @update@ runs on the BTS by default, so this just works there; from a
 --   main-thread handler, hop to the BTS first with 'Miso.Effect.runOnBG'. On the
---   MTS the module is @undefined@ and the call logs a @consoleError@.
+--   MTS the module is @undefined@ and the call does nothing.
 --
 -- * __Main-thread element ops (MTS-only)__ — the imperative helpers in
 --   "Miso.Native.MainThread" ('Miso.Native.MainThread.setStyleProperty' etc.) and
