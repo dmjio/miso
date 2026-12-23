@@ -6,6 +6,12 @@ All notable changes to `miso` are documented here.
 
 ### Added
 
+- **Typed arrays** (`Miso.FFI`). `Int8Array`, `Uint8ClampedArray`,
+  `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float32Array`,
+  `Float64Array`, `BigInt64Array` and `BigUint64Array` join `Uint8Array` as
+  `JSVal` newtypes with `ToJSVal` and `FromJSVal` instances
+  ([#1704](https://github.com/dmjio/miso/issues/1704)).
+
 - **`freeCallback`** (`Miso.DSL`). Frees a callback created by
   `syncCallback`, `asyncCallback` or one of their variants:
   `freeCallback :: JSVal -> IO ()`. The callback constructors return a bare
