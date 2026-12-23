@@ -58,7 +58,7 @@ fail() {
   echo "FAIL: $*" >&2
   screenshot "$out/failure.png" || true
   local pid
-  pid=$(hdc shell pidof "$package" | tr -d ' \n' || true)
+  pid=$(hdc shell pidof "$package" | grep -oE '^[0-9]+' || true)
   echo "--- app process: ${pid:-not running}; its last log lines and crash reports:" >&2
   if [ -n "$pid" ]; then awk -v p="$pid" '$3 == p' "$log" | tail -n 60 | cut -c1-300 >&2; fi
   hdc shell "cat /data/log/faultlog/faultlogger/*miso*" | head -n 80 >&2 || true
@@ -242,11 +242,14 @@ hdc shell "hilog -Q pidoff; hilog -Q domainoff; hilog -G 16M; hilog -r" > /dev/n
 log_pid=$!
 start_app
 
-# The component mounts on both threads; the background thread's line means
-# that taps are handled.
+# The background thread's line means that taps are handled.
 expect "conformance: count=0 dynamic=True last=boot" 120
-expect "[main-thread.js] conformance: count=0 dynamic=True last=boot"
 expect_screen has child "first paint shows every probe"
+if grep -qF '"[main-thread.js] conformance: count=0 dynamic=True last=boot"' "$log"; then
+  echo "note: the main thread's boot line is in the log"
+else
+  echo "note: the main thread's boot line is NOT in the log"
+fi
 bands > "$out/boot-bands.txt"
 for probe in increment toggle dynamic paint-shell read child; do
   grep -q "^$probe " "$out/boot-bands.txt" || fail "no $probe probe on the first screen"

@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { compiler: mhs, bundle: lynx-bundle-mhs, graphics: plain }
+          - { compiler: ghc-js, bundle: lynx-bundle-conformance, graphics: shim }
           - { compiler: mhs, bundle: lynx-bundle-mhs, graphics: shim }
     env:
       OS_VERSION: HarmonyOS 7.0.0(26.0.1)
@@ -62,7 +62,7 @@ jobs:
        if: ${{ failure() }}
        run: |
          echo "### emulator.log"; tail -n 50 conformance-out/emulator.log | cut -c1-300
-         echo "### lynx"; grep -aiE 'conformance:|A0ff00|lynx' conformance-out/hilog.txt | cut -c1-300 | head -n 60
+         echo "### lynx"; grep -aE 'lynx-console|A0ff00/[lL]ynx.*:(ERROR|WARNING)' conformance-out/hilog.txt | cut -c1-300 | head -n 60
          echo "### png"; ls -la conformance-out; [ -s conformance-out/failure.png ] && base64 -w 0 conformance-out/failure.png
      - if: ${{ !cancelled() }}
        uses: actions/upload-artifact@v7.0.1
