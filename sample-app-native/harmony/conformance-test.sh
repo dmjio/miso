@@ -76,8 +76,13 @@ fail() {
 boot_emulator() {
   echo "Booting the emulator"
   target=127.0.0.1:55555
-  bash "$EMULATOR/run.sh" --headless --audio none --gpu off --smp "$(nproc)" \
-    --resolution "${RESOLUTION:-720x1440}" --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
+  # The system closes an app whose main thread is busy for several seconds, as
+  # MicroHs's is while it starts on a CI runner. run.sh has a factor for these
+  # limits, which it raises only without KVM.
+  sed 's/^timeout_ratio=1$/timeout_ratio=8/' "$EMULATOR/run.sh" > "$EMULATOR/run-slow.sh"
+  grep -q '^timeout_ratio=8$' "$EMULATOR/run-slow.sh" || fail "run.sh has no timeout_ratio=1 to raise"
+  bash "$EMULATOR/run-slow.sh" --headless --audio none --gpu off --smp "$(nproc)" \
+    --resolution "${RESOLUTION:-432x864}" --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
   emulator_pid=$!
   local start=$SECONDS result
   until [ "$(hdc_timeout=10 hdc shell param get bootevent.boot.completed | tr -d ' \n')" = true ]; do
@@ -213,7 +218,7 @@ PY
 
 # Polls the screen until probe color NAME is (has) or is not (lacks) on it.
 expect_screen() {
-  local deadline=$((SECONDS + 30)) found
+  local deadline=$((SECONDS + ${4:-30})) found
   while :; do
     found=$(bands)
     if [ "$1" = has ] && grep -q "^$2 " <<< "$found"; then break; fi
@@ -252,7 +257,7 @@ start_app
 
 # The background thread's line means that taps are handled.
 expect "conformance: count=0 dynamic=True last=boot" 60
-expect_screen has child "first paint shows every probe"
+expect_screen has child "first paint shows every probe" 90
 bands > "$out/boot-bands.txt"
 for probe in increment toggle dynamic paint-shell read child; do
   grep -q "^$probe " "$out/boot-bands.txt" || fail "no $probe probe on the first screen"

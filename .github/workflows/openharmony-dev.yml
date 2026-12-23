@@ -23,7 +23,12 @@ jobs:
           - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 4 }
           - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 5 }
           - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 6 }
+          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 7 }
+          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 8 }
+          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 432x864, n: 9 }
           - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 432x864, n: 1 }
+          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 432x864, n: 2 }
+          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 432x864, n: 3 }
     steps:
      - uses: actions/checkout@v7.0.1
      - uses: actions/download-artifact@v8.0.1
