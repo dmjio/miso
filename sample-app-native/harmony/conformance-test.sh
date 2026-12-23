@@ -114,8 +114,9 @@ start_app() {
   echo "App started"
 }
 
-# Waits for the app to log TEXT, as a whole console line. Main-thread lines
-# carry Lynx's "[main-thread.js] " prefix.
+# Waits for the app to log TEXT, as a whole console line. Only the background
+# thread's lines reach the log: Lynx 4.0.3 on HarmonyOS does not print the main
+# thread's, so the MTS probes are checked on the screen.
 expect() {
   local deadline=$((SECONDS + ${2:-60}))
   until grep -qF -- "\"$1\"" "$log"; do
@@ -127,7 +128,8 @@ expect() {
 
 # Prints "screen WIDTH HEIGHT" and "name top bottom" for every probe color found
 # on the screen: the longest run of rows with that color in a column at 10% of
-# the width, which is inside the panels and left of their labels.
+# the width, which is inside the panels and left of their labels. For the MTS
+# read probe it also prints "read-label GREEN", how bright its label is.
 bands() {
   screenshot "$out/screen.png" || return 0
   python3 - "$out/screen.png" "$out/column.txt" <<'PY'
@@ -149,7 +151,7 @@ if depth != 8 or color not in (2, 6) or interlace:
 bpp = 3 if color == 2 else 4
 raw, stride = zlib.decompress(idat), w * bpp
 x = w // 10
-prev, column = bytearray(stride), []
+prev, column, brightest = bytearray(stride), [], []
 for y in range(h):
     at = y * (stride + 1)
     kind, row = raw[at], bytearray(raw[at + 1:at + 1 + stride])
@@ -169,6 +171,7 @@ for y in range(h):
         row[i] = (row[i] + p) & 255
     prev = row
     column.append(tuple(row[x * bpp:x * bpp + 3]))
+    brightest.append(max(row[1::bpp]))
 colors = {
     'increment': (70, 130, 180),   # steelblue
     'toggle': (46, 139, 87),       # seagreen
@@ -200,6 +203,9 @@ for name, c in colors.items():
         top, bottom = max(runs, key=lambda r: r[1] - r[0])
         if bottom - top >= 20:
             print(name, top, bottom)
+            # Green of its label (white, over a panel of green 112).
+            if name == 'read':
+                print('read-label', max(brightest[top:bottom + 1]))
 PY
 }
 
@@ -245,11 +251,6 @@ start_app
 # The background thread's line means that taps are handled.
 expect "conformance: count=0 dynamic=True last=boot" 120
 expect_screen has child "first paint shows every probe"
-if grep -qF '"[main-thread.js] conformance: count=0 dynamic=True last=boot"' "$log"; then
-  echo "note: the main thread's boot line is in the log"
-else
-  echo "note: the main thread's boot line is NOT in the log"
-fi
 bands > "$out/boot-bands.txt"
 for probe in increment toggle dynamic paint-shell read child; do
   grep -q "^$probe " "$out/boot-bands.txt" || fail "no $probe probe on the first screen"
@@ -268,10 +269,18 @@ cp "$out/screen.png" "$out/2-dynamic-removed.png"
 tap toggle; expect "conformance: count=3 dynamic=True last=bts: toggle dynamic"
 expect_screen has dynamic "dynamic child inserted again"
 
-tap paint-shell; expect "[main-thread.js] conformance: mts paint"
+tap paint-shell
 expect_screen has painted "MTS-only background-color applied"
 
-tap read; expect "[main-thread.js] conformance: mts read count=3"
+# The main thread sets the label's opacity from the count it read: 0.35 + 0.13
+# for each, so 0.74 (green 218) for 3, and 0.35 (green 162) had it read 0.
+tap read
+deadline=$((SECONDS + 30))
+until green=$(bands | awk '$1 == "read-label" { print $2 }'); [ -n "$green" ] && [ "$green" -ge 212 ] && [ "$green" -le 224 ]; do
+  if [ "$SECONDS" -ge "$deadline" ]; then fail "screen: MTS read the hydrated count (label green: ${green:-none}, not 218)"; fi
+  sleep 0.5
+done
+echo "ok: screen: MTS read the hydrated count (label green $green)"
 
 tap child; expect "conformance: child parentCount=3 childCount=1"
 tap child; expect "conformance: child parentCount=3 childCount=2"
