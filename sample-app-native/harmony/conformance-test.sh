@@ -34,7 +34,7 @@ touch "$log"
 
 # hdc reads stdin and ends lines with CRLF.
 hdc() {
-  timeout 60 "$hdc_bin" ${target:+-t "$target"} "$@" < /dev/null 2>&1 | tr -d '\r'
+  timeout "${hdc_timeout:-60}" "$hdc_bin" ${target:+-t "$target"} "$@" < /dev/null 2>&1 | tr -d '\r'
 }
 
 cleanup() {
@@ -74,17 +74,21 @@ boot_emulator() {
   echo "Booting the emulator"
   target=127.0.0.1:55555
   bash "$EMULATOR/run.sh" --headless --audio none --gpu off --smp "$(nproc)" \
-    --resolution 720x1440 --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
+    --resolution "${RESOLUTION:-720x1440}" --connect "$target" "$EMULATOR" > "$out/emulator.log" 2>&1 < /dev/null &
   emulator_pid=$!
-  local start=$SECONDS
-  until [ "$(hdc shell param get bootevent.boot.completed | tr -d ' \n')" = true ]; do
+  local start=$SECONDS result
+  until [ "$(hdc_timeout=10 hdc shell param get bootevent.boot.completed | tr -d ' \n')" = true ]; do
     if ! kill -0 "$emulator_pid" 2>/dev/null; then
       tail -n 60 "$out/emulator.log" >&2
       emulator_pid=
       fail "the emulator exited"
     fi
-    if [ $((SECONDS - start)) -ge 600 ]; then fail "the emulator did not boot in 10 minutes"; fi
-    timeout 20 "$hdc_bin" tconn "$target" > /dev/null 2>&1 < /dev/null || true
+    if [ $((SECONDS - start)) -ge 300 ]; then fail "the emulator did not boot in 5 minutes"; fi
+    # A connection made while the guest is starting can go stale: drop it and
+    # connect again.
+    timeout 10 "$hdc_bin" tconn "$target" -remove > /dev/null 2>&1 < /dev/null || true
+    result=$(timeout 10 "$hdc_bin" tconn "$target" 2>&1 < /dev/null || true)
+    echo "$((SECONDS - start))s: $result; $(timeout 10 "$hdc_bin" list targets -v 2>&1 < /dev/null | tr -d '\r' | tr '\n' ' ')" >> "$out/connect.log"
     sleep 3
   done
   echo "Emulator booted in $((SECONDS - start))s"
@@ -97,7 +101,7 @@ start_app() {
   while :; do
     hdc shell power-shell wakeup > /dev/null || true
     hdc shell power-shell timeout -o 86400000 > /dev/null || true
-    hdc shell uinput -T -m 360 1250 360 250 300 > /dev/null || true
+    hdc shell uinput -T -m 180 600 180 100 300 > /dev/null || true
     sleep 1
     result=$(hdc shell aa start -a "$ability" -b "$package" || true)
     if grep -q 'start ability successfully' <<< "$result"; then break; fi

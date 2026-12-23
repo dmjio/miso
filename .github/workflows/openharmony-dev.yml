@@ -12,13 +12,13 @@ concurrency:
 jobs:
   test-openharmony:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance }
-          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs }
+          - { compiler: ghc-js, hap: harmony-hap-lynx-bundle, bundle: lynx-bundle-conformance, res: 360x720 }
+          - { compiler: mhs, hap: harmony-hap-lynx-bundle-mhs, bundle: lynx-bundle-mhs, res: 720x1440 }
     steps:
      - uses: actions/checkout@v7.0.1
      - uses: actions/download-artifact@v8.0.1
@@ -40,10 +40,12 @@ jobs:
          sample-app-native/harmony/openharmony-hap.py hap/entry-default-unsigned.hap conformance.hap bundle/main.lynx.bundle
          export HDC=$(find "${{ steps.sdk.outputs.sdk-path }}" "$HOME/setup-ohos-sdk" -name hdc -type f | head -n 1); echo "hdc: $HDC"
          export EMULATOR=$(dirname "$(find "$RUNNER_TEMP/oniro" -name run.sh | head -n 1)")
-         sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
+         $HDC -v; export RESOLUTION=${{ matrix.res }}
+         timeout 900 sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
      - name: Diagnostics
        if: ${{ failure() }}
        run: |
+         echo "### connect"; head -n 12 conformance-out/connect.log; tail -n 5 conformance-out/connect.log; tail -n 15 conformance-out/emulator.log
          echo "### lynx"; grep -aE 'lynx-console|[lL]ynx.*(ERROR|WARNING)' conformance-out/hilog.txt | cut -c1-300 | head -n 40
          echo "### process"; grep -aiE 'miso' conformance-out/hilog.txt | grep -aiE 'pid|exit|died|crash|fault|kill|error|fail|exception' | grep -avE 'HOME|SCB:|ICON' | cut -c1-300 | head -n 60
          echo "### js"; grep -aE 'JSAPP|ArkCompiler|NAPI|MUSL-LDSO|jsError|TypeError|ReferenceError|Cannot find' conformance-out/hilog.txt | cut -c1-300 | head -n 50
