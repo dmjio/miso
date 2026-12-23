@@ -32,7 +32,7 @@ in
 
     # Run: prefetch-npm-deps package-lock.json to get this hash.
     # Use lib.fakeHash initially to let nix tell you the real value.
-    npmDepsHash = "sha256-yChZlLJkmf8eSmAPXou3uHCZPlkCdgomXSrWm02cOC8=";
+    npmDepsHash = "sha256-1rRecqfDbvVuMxL9PRBnjfxu7iMbLH5NqOl7BMIp2Kk=";
 
     npmFlags = [ "--legacy-peer-deps" "--include=dev" ];
     makeCacheWritable = true;
