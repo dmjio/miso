@@ -39,6 +39,9 @@ All notable changes to `miso` are documented here.
 - `socketState` read a property that does not exist (`socketState`) instead of
   `readyState`.
 - `width_` and `height_` are re-exported by `Miso.Svg.Property` again.
+- `onInput` for the native `<input>` and `<textarea>` accepts `isComposing` as a
+  boolean, which is what Lynx sends on Android and HarmonyOS. It only accepted
+  the number sent on iOS, and the whole event failed to decode.
 
 ## 1.15.0.0
 

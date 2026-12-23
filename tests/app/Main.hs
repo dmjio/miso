@@ -69,6 +69,10 @@ import           Miso.Lens
 import           Miso.Test
 import           Miso.Html
 import           Miso.JSON.Parser (decodePure)
+#ifdef NATIVE
+import           Miso.Native.X.Element.Input.Event (InputEvent (..), inputDecoder)
+import           Miso.Native.X.Element.Textarea.Event (TextareaEvent (..), textareaDecoder)
+#endif
 import           Miso.Html.Property
 import           Miso.Cookie (Cookie (..), cookieValue, defaultCookie, cookieSet_, cookieGet_, cookieDelete_, cookieDeleteWith_, cookieGetAll_)
 import           Miso.Runtime.Internal (ComponentState (..), components, componentIds, globalQueue, schedulerThread, unmountComponent)
@@ -605,6 +609,7 @@ main = withJS $ do
     vPropsTests
     vModelTests
     nonNativeTests
+    nativeTests
     dslAwaitTests
 -----------------------------------------------------------------------------
 lensGenericTests :: Test ()
@@ -3039,6 +3044,30 @@ nonNativeTests = do
         after `shouldBe` settled
         errors <- liftIO $ fromJSValUnchecked =<< eval ("window.__rafErrors.length" :: MisoString)
         errors `shouldBe` (0 :: Int)
+#endif
+    pure ()
+-----------------------------------------------------------------------------
+nativeTests :: Test ()
+nativeTests = do
+#ifdef NATIVE
+    describe "Native input and textarea decoder tests" $ do
+      let decodesTo :: [JSON.Pair] -> Bool -> Test ()
+          decodesTo composing expected = do
+            let detail = JSON.object (("value" JSON..= ("hi" :: MisoString)) : composing)
+            JSON.parseEither (decoder inputDecoder) detail
+              `shouldBe` Right (InputEvent "hi" 0 0 expected)
+            JSON.parseEither (decoder textareaDecoder) detail
+              `shouldBe` Right (TextareaEvent "hi" 0 0 expected)
+
+      it "Should decode isComposing sent as a number" $ do
+        ["isComposing" JSON..= (0 :: Int)] `decodesTo` False
+        ["isComposing" JSON..= (1 :: Int)] `decodesTo` True
+      it "Should decode isComposing sent as a boolean" $ do
+        ["isComposing" JSON..= False] `decodesTo` False
+        ["isComposing" JSON..= True] `decodesTo` True
+      it "Should decode a null or absent isComposing as False" $ do
+        ["isComposing" JSON..= JSON.Null] `decodesTo` False
+        [] `decodesTo` False
 #endif
     pure ()
 -----------------------------------------------------------------------------
