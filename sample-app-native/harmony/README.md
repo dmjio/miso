@@ -45,3 +45,13 @@ releases that CI uses (`ErBWs/setup-ohos`).
 To install it on a device or emulator, sign it: open this directory in DevEco
 Studio and let it create a debug signature (File > Project Structure > Signing
 Configs). That needs a Huawei developer account.
+
+## Conformance test
+`conformance-test.sh` runs the conformance fixture (`../Conformance.hs`) on
+Huawei's emulator (Linux with KVM, or any device `hdc` is connected to), like
+`../android/conformance-test.sh`. The `test-harmony` job in CI shows the setup.
+Huawei documents the emulator image download for mainland China only.
+
+On a machine without a GPU, preload `headless-egl.c` into the emulator. Lynx
+4.0.3 does not print the main thread's `console.log` in HarmonyOS's log, so the
+test checks the main-thread probes on the screen.
