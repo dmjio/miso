@@ -44,6 +44,7 @@ module Miso.Native.X.Element.Input.Event
   , inputEvents
   ) where
 -----------------------------------------------------------------------------
+import           Control.Applicative ((<|>))
 import qualified Data.Map as M
 -----------------------------------------------------------------------------
 import           Miso.Event
@@ -109,11 +110,10 @@ inputDecoder = ["detail"] `at` details
         <$> o .: "value"
         <*> o .:? "selectionStart" .!= 0
         <*> o .:? "selectionEnd" .!= 0
-        -- Lynx's native input sends @isComposing@ as a number (0/1), bridged
-        -- from an ObjC @BOOL@ — not a JSON boolean — so decode it as an 'Int'
-        -- and coerce. Absent (e.g. on the simulator's non-composing path) is
-        -- @False@. Decoding it as 'Bool' fails the whole decoder on device.
-        <*> (maybe False (/= (0 :: Int)) <$> o .:? "isComposing")
+        -- Lynx sends @isComposing@ as a number (0/1) on iOS, bridged from an
+        -- ObjC @BOOL@. On Android and HarmonyOS it is a boolean. Absent (e.g.
+        -- on the simulator's non-composing path) is @False@.
+        <*> (o .:? "isComposing" .!= False <|> (/= (0 :: Int)) <$> o .:? "isComposing" .!= 0)
 -----------------------------------------------------------------------------
 -- Note: the JS keys stay @selectionStart@/@selectionEnd@; the record fields are
 -- 'selStart'/'selEnd' to avoid clashing with 'InputValue' when the hub module

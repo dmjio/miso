@@ -44,6 +44,7 @@ module Miso.Native.X.Element.Textarea.Event
   , textareaEvents
   ) where
 -----------------------------------------------------------------------------
+import           Control.Applicative ((<|>))
 import qualified Data.Map as M
 -----------------------------------------------------------------------------
 import           Miso.Event
@@ -109,8 +110,8 @@ textareaDecoder = ["detail"] `at` details
         <*> o .:? "selectionStart" .!= 0
         <*> o .:? "selectionEnd" .!= 0
         -- See 'Miso.Native.X.Element.Input.Event': Lynx sends @isComposing@ as
-        -- a number (0/1), not a JSON boolean, so decode as 'Int' and coerce.
-        <*> (maybe False (/= (0 :: Int)) <$> o .:? "isComposing")
+        -- a number (0/1) on iOS and as a boolean on Android and HarmonyOS.
+        <*> (o .:? "isComposing" .!= False <|> (/= (0 :: Int)) <$> o .:? "isComposing" .!= 0)
 -----------------------------------------------------------------------------
 -- Note: the JS keys stay @selectionStart@/@selectionEnd@; the record fields are
 -- 'selStart'/'selEnd' to avoid clashing with 'TextareaValue' when the hub module
