@@ -62,6 +62,7 @@ fail() {
   echo "--- app process: ${pid:-not running}; its last log lines and crash reports:" >&2
   if [ -n "$pid" ]; then awk -v p="$pid" '$3 == p' "$log" | tail -n 60 | cut -c1-300 >&2; fi
   hdc shell "ls -la /data/log/faultlog/faultlogger; cat /data/log/faultlog/faultlogger/*miso*" > "$out/faults.txt" || true
+  hdc shell "cat /data/log/eventlog/freeze/*_stack" > "$out/freeze.txt" || true
   head -n 60 "$out/faults.txt" | cut -c1-300 >&2 || true
   echo "--- last conformance lines of the device log:" >&2
   grep -F 'conformance:' "$log" | tail -n 20 >&2 || true
