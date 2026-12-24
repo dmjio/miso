@@ -13,13 +13,17 @@
 ----------------------------------------------------------------------------
 module Miso.Native.X.Element.Overlay.Property
   ( -- *** Property
-    iosEnableSwipeBack_
+    androidNavigationBarStyle_
+  , androidOverlayScope_
+  , iosEnableSwipeBack_
   , level_
   , mode_
   , visible_
     -- *** Types
   , OverlayLevel (..)
   , OverlayMode (..)
+  , NavigationBarStyle (..)
+  , OverlayScope (..)
   ) where
 -----------------------------------------------------------------------------
 import           Miso.JSON (ToJSON(..))
@@ -55,6 +59,57 @@ instance ToJSON OverlayMode where
   toJSON ModeTop         = "top"
   toJSON ModePage        = "page"
   toJSON (ModeOther cls) = toJSON cls
+-----------------------------------------------------------------------------
+-- | The Android navigation bar under an \<overlay\>, used by
+-- 'androidNavigationBarStyle_'.
+data NavigationBarStyle
+  = NavigationBarAuto
+  | NavigationBarLight
+  | NavigationBarDark
+  | NavigationBarTransparent
+  deriving (Show, Eq)
+-----------------------------------------------------------------------------
+instance ToJSON NavigationBarStyle where
+  toJSON NavigationBarAuto        = "auto"
+  toJSON NavigationBarLight       = "light"
+  toJSON NavigationBarDark        = "dark"
+  toJSON NavigationBarTransparent = "transparent"
+-----------------------------------------------------------------------------
+-- | Where an \<overlay\> is visible on Android, used by 'androidOverlayScope_'.
+data OverlayScope
+  = ScopeGlobal
+  | ScopeFragment
+  deriving (Show, Eq)
+-----------------------------------------------------------------------------
+instance ToJSON OverlayScope where
+  toJSON ScopeGlobal   = "global"
+  toJSON ScopeFragment = "fragment"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/overlay.html#android-navigation-bar-style
+--
+-- *Android* only, from Lynx 4.1. The background of the navigation bar, and the
+-- contrasting appearance of the system bars. 'NavigationBarAuto' inherits the
+-- navigation bar of the host Activity. 'NavigationBarTransparent' also needs
+-- @android-adapt-edge-to-edge@ set to true.
+--
+-- > androidNavigationBarStyle_ NavigationBarDark
+--
+-- Default Value: 'NavigationBarAuto'
+--
+androidNavigationBarStyle_ :: NavigationBarStyle -> Attribute model action
+androidNavigationBarStyle_ = prop "android-navigation-bar-style"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/overlay.html#android-overlay-scope
+--
+-- *Android* only, from Lynx 4.3. 'ScopeFragment' makes the overlay visible only
+-- with the Fragment that owns its LynxView.
+--
+-- > androidOverlayScope_ ScopeFragment
+--
+-- Default Value: 'ScopeGlobal'
+--
+androidOverlayScope_ :: OverlayScope -> Attribute model action
+androidOverlayScope_ = prop "android-overlay-scope"
 -----------------------------------------------------------------------------
 -- | https://lynxjs.org/api/elements/built-in/overlay.html#ios-enable-swipe-back
 --

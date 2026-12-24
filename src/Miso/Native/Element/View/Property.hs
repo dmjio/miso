@@ -43,6 +43,9 @@ module Miso.Native.Element.View.Property
   , nativeInteractionEnabled_
   , panInterceptDirection_
   , panInterceptScope_
+  , iosPanInterceptGestureClass_
+  , iosPanInterceptViewClass_
+  , iosPanInterceptViewTag_
   , blockNativeEvent_
   , blockNativeEventAreas_
   , consumeSlideEvent_
@@ -402,6 +405,37 @@ panInterceptDirection_ = textProp "pan-intercept-direction"
 --
 panInterceptScope_ :: MisoString -> Attribute model action
 panInterceptScope_ = textProp "pan-intercept-scope"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/view.html#ios-pan-intercept-gesture-class
+--
+-- *iOS* only, from Lynx 4.1. The class name of a @UIGestureRecognizer@. With
+-- 'iosPanInterceptViewClass_' and 'iosPanInterceptViewTag_' it names a gesture
+-- outside Lynx for pan-intercept to block.
+--
+-- > iosPanInterceptGestureClass_ "UIScreenEdgePanGestureRecognizer"
+--
+iosPanInterceptGestureClass_ :: MisoString -> Attribute model action
+iosPanInterceptGestureClass_ = textProp "ios-pan-intercept-gesture-class"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/view.html#ios-pan-intercept-view-class
+--
+-- *iOS* only, from Lynx 4.1. The class name of the @UIView@ that the gesture of
+-- 'iosPanInterceptGestureClass_' is attached to.
+--
+-- > iosPanInterceptViewClass_ "UILayoutContainerView"
+--
+iosPanInterceptViewClass_ :: MisoString -> Attribute model action
+iosPanInterceptViewClass_ = textProp "ios-pan-intercept-view-class"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/view.html#ios-pan-intercept-view-tag
+--
+-- *iOS* only, from Lynx 4.1. The @tag@ of the @UIView@ that the gesture of
+-- 'iosPanInterceptGestureClass_' is attached to.
+--
+-- > iosPanInterceptViewTag_ 100
+--
+iosPanInterceptViewTag_ :: Int -> Attribute model action
+iosPanInterceptViewTag_ = intProp "ios-pan-intercept-view-tag"
 -----------------------------------------------------------------------------
 -- | https://lynxjs.org/api/elements/built-in/view.html#block-native-event
 --

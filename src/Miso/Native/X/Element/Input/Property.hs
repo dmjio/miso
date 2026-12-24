@@ -15,6 +15,7 @@ module Miso.Native.X.Element.Input.Property
   ( -- *** Property
     androidFullscreenMode_
   , confirmType_
+  , defaultValue_
   , disabled_
   , inputFilter_
   , iosAutoCorrect_
@@ -89,6 +90,16 @@ androidFullscreenMode_ = boolProp "android-fullscreen-mode"
 --
 confirmType_ :: ConfirmType -> Attribute model action
 confirmType_ = prop "confirm-type"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/input.html#default-value
+--
+-- Initial content of the \<input\>. It only applies on the first render, and does
+-- not trigger @bindinput@.
+--
+-- > defaultValue_ "hello"
+--
+defaultValue_ :: MisoString -> Attribute model action
+defaultValue_ = textProp "default-value"
 -----------------------------------------------------------------------------
 -- | https://lynxjs.org/api/elements/built-in/input.html#disabled
 --
