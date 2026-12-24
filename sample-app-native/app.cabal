@@ -34,3 +34,27 @@ executable app-native-conformance
     base, miso
   default-language:
     Haskell2010
+
+-- Lynxtron desktop sample: exercises the card <-> Node bridge. Host lives in
+-- ./desktop (main.js, preload.js).
+executable app-native-lynxtron
+  import:
+    options
+  main-is:
+    Lynxtron.hs
+  build-depends:
+    base, miso
+  default-language:
+    Haskell2010
+
+-- Self-checking fixture for Miso.Native.Lynxtron: probes every bridge function
+-- on mount and reports to ./desktop/conformance.js, which sets the exit code.
+executable app-native-lynxtron-conformance
+  import:
+    options
+  main-is:
+    LynxtronConformance.hs
+  build-depends:
+    base, miso
+  default-language:
+    Haskell2010

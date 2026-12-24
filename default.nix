@@ -41,6 +41,16 @@ rec {
       styles = ./sample-app-native/conformance.css;
     };
 
+  # Self-checking fixture for Miso.Native.Lynxtron; run it with
+  # sample-app-native/desktop/conformance.js.
+  sample-app-native-lynxtron-conformance-bundle =
+    pkgs.mkLynxBundle {
+      name = "sample-app-native-lynxtron-conformance-bundle";
+      jsDrv = pkgs.pkgsCross.ghcjs.haskell.packages.ghcNative.sample-app-native;
+      exeName = "app-native-lynxtron-conformance";
+      styles = ./sample-app-native/conformance.css;
+    };
+
   # The same conformance fixture compiled by MicroHs instead of GHC-JS
   # (pkgs.sample-app-native-mhs, see nix/mhs/default.nix).
   sample-app-native-mhs-bundle =
