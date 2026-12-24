@@ -2,8 +2,8 @@ import java.security.MessageDigest
 
 // Android host for the miso-native Lynx bundle. Artifacts mirror the official
 // lynx-family integrating-lynx-demo-projects KotlinEmptyProject; the Lynx SDK is
-// pinned to 4.0.3 to match sample-app-native/ios/Podfile, since that is the newest
-// stable release published on both Maven and CocoaPods. Native modules are
+// pinned to 4.3.0 to match sample-app-native/ios/Podfile, since that is the newest
+// stable release, on Maven and in Lynx's pod spec repository. Native modules are
 // intentionally omitted — this host only loads and renders main.lynx.bundle.
 plugins {
   id("com.android.application")
@@ -37,13 +37,13 @@ android {
 
 dependencies {
   // Core Lynx runtime + JS engine
-  implementation("org.lynxsdk.lynx:lynx:4.0.3")
-  implementation("org.lynxsdk.lynx:lynx-jssdk:4.0.3")
-  implementation("org.lynxsdk.lynx:lynx-trace:4.0.3")
-  implementation("org.lynxsdk.lynx:primjs:4.0.0")
+  implementation("org.lynxsdk.lynx:lynx:4.3.0")
+  implementation("org.lynxsdk.lynx:lynx-jssdk:4.3.0")
+  implementation("org.lynxsdk.lynx:lynx-trace:4.3.0")
+  implementation("org.lynxsdk.lynx:primjs:4.3.0")
 
   // Image service (<image>) + its required Fresco deps (not transitive).
-  implementation("org.lynxsdk.lynx:lynx-service-image:4.0.3")
+  implementation("org.lynxsdk.lynx:lynx-service-image:4.3.0")
   implementation("com.facebook.fresco:fresco:2.3.0")
   implementation("com.facebook.fresco:animated-gif:2.3.0")
   implementation("com.facebook.fresco:animated-webp:2.3.0")
@@ -51,19 +51,19 @@ dependencies {
   implementation("com.facebook.fresco:animated-base:2.3.0")
 
   // Log service
-  implementation("org.lynxsdk.lynx:lynx-service-log:4.0.3")
+  implementation("org.lynxsdk.lynx:lynx-service-log:4.3.0")
 
   // Http service (fetch) + its OkHttp dep
-  implementation("org.lynxsdk.lynx:lynx-service-http:4.0.3")
+  implementation("org.lynxsdk.lynx:lynx-service-http:4.3.0")
   implementation("com.squareup.okhttp3:okhttp:4.9.0")
 
   // Extended (X) elements exercised by the gallery
-  implementation("org.lynxsdk.lynx:xelement:4.0.3")
-  implementation("org.lynxsdk.lynx:xelement-input:4.0.3")
-  implementation("org.lynxsdk.lynx:xelement-overlay:4.0.3")
-  implementation("org.lynxsdk.lynx:xelement-svg:4.0.3")
+  implementation("org.lynxsdk.lynx:xelement:4.3.0")
+  implementation("org.lynxsdk.lynx:xelement-input:4.3.0")
+  implementation("org.lynxsdk.lynx:xelement-overlay:4.3.0")
+  implementation("org.lynxsdk.lynx:xelement-svg:4.3.0")
   implementation("org.lynxsdk.lynx:servalsvg:0.0.2")
-  implementation("org.lynxsdk.lynx:xelement-refresh:4.0.3")
+  implementation("org.lynxsdk.lynx:xelement-refresh:4.3.0")
 }
 
 val lynxBundle = layout.projectDirectory.file("src/main/assets/main.lynx.bundle").asFile

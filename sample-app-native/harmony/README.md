@@ -3,7 +3,7 @@
 Thin HarmonyOS host that loads and renders the same `main.lynx.bundle` as the
 Android and iOS hosts. Modeled on the official
 [integrating-lynx-demo-projects](https://github.com/lynx-family/integrating-lynx-demo-projects)
-`HarmonyEmptyProject`, with Lynx pinned to 4.0.3 (PrimJS 4.0.0) like the other
+`HarmonyEmptyProject`, with Lynx pinned to 4.3.0 (PrimJS 4.3.0) like the other
 two hosts. **Host-only, no native modules.**
 
 The repository does not carry a bundle. CI copies the generated one into
@@ -14,7 +14,7 @@ The repository does not carry a bundle. CI copies the generated one into
 AppScope/app.json5                         # bundle name io.dmj.miso, label, icon
 build-profile.json5                        # product, SDK version 6.0.0(20), no signing
 oh-package.json5                           # Lynx versions (overrides)
-entry/oh-package.json5                     # Lynx 4.0.3 packages from OHPM
+entry/oh-package.json5                     # Lynx 4.3.0 packages from OHPM
 entry/src/main/module.json5
 entry/src/main/ets/
   entryability/EntryAbility.ets            # LynxEnv.initialize + service registration
