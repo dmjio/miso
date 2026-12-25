@@ -2130,7 +2130,7 @@ socketState socketId callback =
 -- 'Nothing' if none was selected, the connection is not open yet, or the
 -- t'WebSocket' identifier does not exist.
 --
--- @since 1.16.0.0
+-- @since 1.15.1.0
 websocketProtocol :: WebSocket -> (Maybe MisoString -> action) -> Effect context props model action
 websocketProtocol socketId callback =
   withSink $ \sink -> do
@@ -2182,7 +2182,7 @@ instance FromJSVal Closed where
 -- Construct with 'defaultConnectOptions' and record update, so that new
 -- options can be added without breaking callers.
 --
--- @since 1.16.0.0
+-- @since 1.15.1.0
 data ConnectOptions
   = ConnectOptions
   { protocols :: [MisoString]
@@ -2193,7 +2193,7 @@ data ConnectOptions
 -----------------------------------------------------------------------------
 -- | No subprotocols requested.
 --
--- @since 1.16.0.0
+-- @since 1.15.1.0
 defaultConnectOptions :: ConnectOptions
 defaultConnectOptions = ConnectOptions { protocols = [] }
 -----------------------------------------------------------------------------

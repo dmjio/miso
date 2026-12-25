@@ -2,7 +2,7 @@
 
 All notable changes to `miso` are documented here.
 
-## 1.16.0.0 (unreleased)
+## 1.15.1.0
 
 ### Added
 
@@ -24,6 +24,20 @@ All notable changes to `miso` are documented here.
   `protocol` returns the subprotocol the server selected. The existing
   `connect*` functions are unchanged (`connect*With defaultConnectOptions`).
 
+- **`new_`** (`Miso.DSL`). Calls a JavaScript constructor with no arguments:
+  `date <- new_ (jsg "Date")`. `new constructor []` is ambiguous, as the
+  element type of the empty list is unknown.
+
+- `closedby_`, `enterkeyhint_`, `command_` and `commandFor_`
+  (`Miso.Html.Property`).
+
+- `sample-app-native/harmony`: a HarmonyOS host for the Lynx sample app, next
+  to the Android and iOS ones.
+
+### Changed
+
+- The MicroHs backend builds with MicroHs 0.18.3.0.
+
 ### Fixed
 
 - `websocketSend` (JS) dropped the empty string; it now sends it.
@@ -42,6 +56,18 @@ All notable changes to `miso` are documented here.
 - `onInput` for the native `<input>` and `<textarea>` accepts `isComposing` as a
   boolean, which is what Lynx sends on Android and HarmonyOS. It only accepted
   the number sent on iOS, and the whole event failed to decode.
+- **Several keyed children added in one update keep the order of the view.**
+  When more than one new keyed node was appended, prepended or inserted in the
+  middle at once, the nodes after the first could be placed out of order in
+  the DOM.
+- **A `WebSocket` or `EventSource` can be used by a component other than the
+  one that opened it**, e.g. a child that gets it via `props`: it can send on
+  it, read its `socketState` or `protocol`, and `close` it. Connections were
+  looked up per component, so only the one that opened a connection found it.
+  The callbacks still deliver actions to the component that opened it, and it
+  is still closed when that component unmounts.
+- miso compiles with the `text` flag on native GHC and the JS backend
+  (`textToJSString` was missing from `Miso.DSL.FFI` there).
 
 ## 1.15.0.0
 
