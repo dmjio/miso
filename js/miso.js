@@ -1,5 +1,5 @@
 // ts/miso/util.ts
-var version = "1.15.0.0";
+var version = "1.16.0.0";
 function onBTS() {
   return typeof __BACKGROUND__ !== "undefined" && __BACKGROUND__;
 }
