@@ -264,7 +264,7 @@ connectArrayBuffer = connectArrayBufferWith defaultConnectOptions
 -- connectWith defaultConnectOptions { protocols = ["graphql-transport-ws"] } url ...
 -- @
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 connectWith
   :: FromJSON json
   => ConnectOptions
@@ -278,7 +278,7 @@ connectWith = websocketConnect
 -----------------------------------------------------------------------------
 -- | 'connectJSON' with t'ConnectOptions'.
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 connectJSONWith
   :: FromJSON json
   => ConnectOptions
@@ -292,7 +292,7 @@ connectJSONWith = websocketConnectJSON
 -----------------------------------------------------------------------------
 -- | 'connectText' with t'ConnectOptions'.
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 connectTextWith
   :: ConnectOptions
   -> URL
@@ -305,7 +305,7 @@ connectTextWith = websocketConnectText
 -----------------------------------------------------------------------------
 -- | 'connectBLOB' with t'ConnectOptions'.
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 connectBLOBWith
   :: ConnectOptions
   -> URL
@@ -318,7 +318,7 @@ connectBLOBWith = websocketConnectBLOB
 -----------------------------------------------------------------------------
 -- | 'connectArrayBuffer' with t'ConnectOptions'.
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 connectArrayBufferWith
   :: ConnectOptions
   -> URL
@@ -334,7 +334,7 @@ connectArrayBufferWith = websocketConnectArrayBuffer
 -- The subprotocol the server selected from 'protocols', or 'Nothing'.
 -- Query it after @onOpen@.
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 protocol
   :: WebSocket
   -> (Maybe MisoString -> action)

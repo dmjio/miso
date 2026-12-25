@@ -2,7 +2,7 @@
 
 All notable changes to `miso` are documented here.
 
-## 1.15.1.0
+## 1.16.0.0
 
 ### Added
 
@@ -35,6 +35,11 @@ All notable changes to `miso` are documented here.
   to the Android and iOS ones.
 
 ### Changed
+
+- **Breaking: the low-level `websocketConnect` takes the subprotocols as a
+  last argument, a `[MisoString]`.** This is the one of `Miso.FFI.Internal`,
+  which `Miso.Runtime.Internal` re-exports; pass `[]` for none. The `connect*`
+  functions of `Miso.WebSocket` are unchanged.
 
 - The MicroHs backend builds with MicroHs 0.18.3.0.
 

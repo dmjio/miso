@@ -710,7 +710,7 @@ new constr args = do
 -- date <- new_ (jsg \"Date\")
 -- @
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 new_
   :: ToObject constructor
   => constructor
@@ -955,7 +955,7 @@ freeFunction (Function x) = freeFunction_ffi x
 -- 'freeCallback' cb
 -- @
 --
--- @since 1.15.1.0
+-- @since 1.16.0.0
 freeCallback :: JSVal -> IO ()
 freeCallback = freeFunction . Function
 {-# INLINABLE freeCallback #-}
