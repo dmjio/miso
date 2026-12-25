@@ -600,6 +600,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['a', 'b', 'c']);
   });
 
   test('Should diff keys properly when keys are prepended', () => {
@@ -620,6 +621,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['2', '1']);
   });
 
   test('Should execute right-hand side happy path key-window diffing case', () => {
@@ -640,6 +642,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['z', 'c']);
   });
 
   test('Should swap nodes', () => {
@@ -660,6 +663,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'a']);
   });
 
   test('Should execute flip-flop case', () => {
@@ -680,6 +684,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['c', 'b', 'a']);
     for (var i = 0; i < 3; i++) {
       expect(currentNode.children[i]).not.toBe(undefined);
       expect(newNode.children[i]).not.toBe(undefined);
@@ -716,6 +721,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(newKids.map((kid) => kid.key));
     for (i = 0; i < 1000; i++) {
       expect(newNode.children[i].key).toBe(currentNode.children[i].key);
       expect(newNode.children[i].children[0].text).toBe(
@@ -757,6 +763,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['a', 'b', 'r', 'k', 'd']);
   });
 
   test('Should handle duplicate keys case', () => {
@@ -789,6 +796,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'b', 'b', 'a', 'a']);
   });
 
   test('Should execute top-right and bottom-left match case', () => {
@@ -819,6 +827,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'g', 'd', 'a']);
   });
 
   test('Should match nothing', () => {
@@ -839,6 +848,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'z', 'j']);
   });
 
   test('Should handle nothing matches case where new key is found in old map', () => {
@@ -872,6 +882,7 @@ describe('DOM tests', () => {
     }
     expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
     expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'c', 'l', 'r', 'k']);
   });
 
   test('Should append new nodes in keys patch', () => {
@@ -971,6 +982,12 @@ describe('DOM tests', () => {
         expect(newNode.children[i].key).toBe(currentNode.children[i].key);
         expect((newNode.children[i] as VNode<DOMRef>).domRef).toBe((currentNode.children[i] as VNode<DOMRef>).domRef);
     }
+    expect(domOrder(newNode)).toEqual(['baz', 'baz', 'baz']);
+    // every text is 'baz', so also check the DOM nodes are the keyed ones, in order
+    expect(newNode.domRef.childNodes.length).toBe(3);
+    for (var i = 0; i < newNode.children.length; i++) {
+        expect(newNode.domRef.childNodes[i]).toBe((newNode.children[i] as VText<DOMRef>).domRef);
+    }
   });
 
   test('Should destroy VText nodes', () => {
@@ -1045,6 +1062,7 @@ describe('DOM tests', () => {
     diff<DOMRef>(container, updated, document.body, drawingContext);
     
     expect(document.body.children[0].childNodes.length).toBe(2);
+    expect(Array.from(document.body.children[0].childNodes).map((child) => child.textContent)).toEqual(['x', 'a']);
   });
 
   test('Should create VText with REPLACE operation', () => {
@@ -1076,6 +1094,7 @@ describe('DOM tests', () => {
     diff<DOMRef>(container, updated, document.body, drawingContext);
     
     expect(document.body.children[0].children.length).toBe(2);
+    expect(Array.from(document.body.children[0].children).map((el) => el.tagName.toLowerCase())).toEqual(['div', 'span']);
   });
 
   test('Should create VNode with onBeforeCreated hook', () => {
@@ -1107,6 +1126,7 @@ describe('DOM tests', () => {
     diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
     // Should not use sync algorithm and just diff normally
     expect(newNode.children.length).toBe(2);
+    expect(domOrder(newNode)).toEqual(['a', 'b']);
   });
 
   test('Should handle shouldSync with new array having undefined keys', () => {
@@ -1126,6 +1146,9 @@ describe('DOM tests', () => {
     diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
     // Should not use sync algorithm
     expect(newNode.children.length).toBe(2);
+    expect(newNode.domRef.childNodes.length).toBe(2);
+    expect(newNode.domRef.childNodes[0]).toBe((newNode.children[0] as VNode<DOMRef>).domRef);
+    expect(newNode.domRef.childNodes[1]).toBe((newNode.children[1] as VNode<DOMRef>).domRef);
   });
 
   test('Should preserve VComp child when keys match', () => {
