@@ -1,5 +1,5 @@
 import { diff } from '../miso/dom';
-import { vnode, vcomp, vtext, vnodeKeyed, vtextKeyed } from '../miso/smart';
+import { vnode, vcomp, vtext, vnodeKeyed, vtextKeyed, vfragKeyed } from '../miso/smart';
 import { VNode, VText, VTree, DOMRef } from '../miso/types';
 import { test, expect, describe, afterEach, beforeAll } from 'bun:test';
 import { drawingContext } from '../miso/context/dom';
@@ -16,6 +16,20 @@ beforeAll(() => {
 afterEach(() => {
   document.body.innerHTML = '';
 });
+
+/* text of each DOM child of a node, in DOM order */
+function domOrder(node: VNode<DOMRef>): string[] {
+  return Array.from(node.domRef.childNodes).map((child) => child.textContent ?? '');
+}
+
+/* diff a keyed list from one set of keys to another, return the resulting DOM order */
+function keyedOrder(from: string[], to: string[]): string[] {
+  const currentNode = vnode<DOMRef>({ children: from.map((k) => vnodeKeyed<DOMRef>('div', k)) });
+  diff<DOMRef>(null, currentNode, document.body, drawingContext);
+  const newNode = vnode<DOMRef>({ children: to.map((k) => vnodeKeyed<DOMRef>('div', k)) });
+  diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
+  return domOrder(newNode);
+}
 
 describe('DOM tests', () => {
   test('Should be null when diffing two null virtual DOMs', () => {
@@ -875,6 +889,62 @@ describe('DOM tests', () => {
       expect(newNode.children[i].key).toBe(currentNode.children[i].key);
       expect((newNode.children[i] as VNode<DOMRef>).domRef).toBe((currentNode.children[i] as VNode<DOMRef>).domRef);
     }
+    expect(domOrder(newNode)).toEqual(['a', 'c', 'k']);
+  });
+
+  /* The vdom arrays can agree with each other while the DOM is in a different
+     order, so these assert on the DOM children themselves. */
+  test('Should keep DOM order when appending several keyed nodes', () => {
+    expect(keyedOrder(['1'], ['1', '2', '3'])).toEqual(['1', '2', '3']);
+    expect(keyedOrder(['1'], ['1', '2', '3', '4'])).toEqual(['1', '2', '3', '4']);
+    expect(keyedOrder(['1', '2'], ['1', '2', '3', '4', '5'])).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  test('Should keep DOM order when prepending several keyed nodes', () => {
+    expect(keyedOrder(['3'], ['1', '2', '3'])).toEqual(['1', '2', '3']);
+    expect(keyedOrder(['4'], ['1', '2', '3', '4'])).toEqual(['1', '2', '3', '4']);
+  });
+
+  test('Should keep DOM order when inserting several keyed nodes in the middle', () => {
+    expect(keyedOrder(['1', '4'], ['1', '2', '3', '4'])).toEqual(['1', '2', '3', '4']);
+    expect(keyedOrder(['1', '5'], ['1', '2', '3', '4', '5'])).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  test('Should keep DOM order when appending several keyed nodes to a VFrag with a following sibling', () => {
+    const keyed = (keys: string[]) => keys.map((k) => vnodeKeyed<DOMRef>('div', k));
+    const tree = (keys: string[]) => vnode<DOMRef>({
+      children: [vfragKeyed<DOMRef>('frag', keyed(keys)), vnodeKeyed<DOMRef>('div', 'tail')],
+    });
+    const currentNode = tree(['1']);
+    diff<DOMRef>(null, currentNode, document.body, drawingContext);
+    const newNode = tree(['1', '2', '3']);
+    diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
+    expect(domOrder(newNode)).toEqual(['1', '2', '3', 'tail']);
+  });
+
+  test('Should keep DOM order for every keyed list of up to four keys', () => {
+    const lists: string[][] = [];
+    const go = (acc: string[]) => {
+      if (acc.length) lists.push(acc.slice());
+      if (acc.length === 4) return;
+      for (const k of ['1', '2', '3', '4']) {
+        if (!acc.includes(k)) {
+          acc.push(k);
+          go(acc);
+          acc.pop();
+        }
+      }
+    };
+    go([]);
+    const wrong: string[] = [];
+    for (const from of lists) {
+      for (const to of lists) {
+        const got = keyedOrder(from, to);
+        if (got.join() !== to.join()) wrong.push(`[${from}] -> [${to}] gave [${got}]`);
+        document.body.innerHTML = '';
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   test('Should diff keyed text nodes', () => {
