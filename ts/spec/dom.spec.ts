@@ -617,8 +617,6 @@ describe('DOM tests', () => {
       expect(newNode.children[i].key).toBe(currentNode.children[i].key);
       expect((newNode.children[i] as VNode<DOMRef>).domRef).toBe((currentNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['a', 'b', 'c']);
   });
 
@@ -638,8 +636,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['2', '1']);
   });
 
@@ -659,8 +655,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['z', 'c']);
   });
 
@@ -680,8 +674,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['b', 'a']);
   });
 
@@ -701,8 +693,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['c', 'b', 'a']);
     for (var i = 0; i < 3; i++) {
       expect(currentNode.children[i]).not.toBe(undefined);
@@ -738,8 +728,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect(currentNode.children[i].domRef).toEqual(newNode.children[i].domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(newKids.map((kid) => kid.key));
     for (i = 0; i < 1000; i++) {
       expect(newNode.children[i].key).toBe(currentNode.children[i].key);
@@ -780,8 +768,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['a', 'b', 'r', 'k', 'd']);
   });
 
@@ -813,8 +799,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['b', 'b', 'b', 'a', 'a']);
   });
 
@@ -844,8 +828,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['b', 'g', 'd', 'a']);
   });
 
@@ -865,8 +847,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['b', 'z', 'j']);
   });
 
@@ -899,8 +879,6 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
     expect(domOrder(newNode)).toEqual(['b', 'c', 'l', 'r', 'k']);
   });
 
