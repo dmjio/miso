@@ -552,8 +552,7 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
     nLast: VTree<T>,
     oLast: VTree<T>,
     oFirst: VTree<T>,
-    found: boolean,
-    node: VTree<T>;
+    found: boolean;
   for (;;) {
     /* check base case, first > last for both new and old
               [ ] -- old children empty (fully-swapped)
@@ -672,7 +671,6 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
       while (tmp <= oldLastIndex) {
         if (os[tmp].key === nFirst.key) {
           found = true;
-          node = os[tmp];
           break;
         }
         tmp++;
@@ -693,8 +691,10 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
         os.splice(oldFirstIndex, 0, os.splice(tmp, 1)[0]);
         /* optionally perform `diff` here */
         diff(os[oldFirstIndex++], nFirst, parent, context);
-        /* Swap DOM references */
-        insertBefore(parent, node, os[oldFirstIndex], context);
+        /* Swap DOM references. Move nFirst, not the old node: diff may have
+           replaced it (same key, different tag or type), and the old node is
+           then detached and must not be put back */
+        insertBefore(parent, nFirst, os[oldFirstIndex], context);
         /* increment counters */
         newFirstIndex++;
       } /* If new key was *not* found in the old map this means it must now be created, example below
