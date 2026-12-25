@@ -608,7 +608,10 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
       diff(os[oldFirstIndex++], ns[newFirstIndex++], parent, context);
     }
     else if (oLast.key === nLast.key) {
-        diff(os[oldLastIndex--], ns[newLastIndex--], parent, context);
+        diff(os[oldLastIndex], ns[newLastIndex], parent, context);
+        /* diff may have replaced the node (same key, different tag or type); keep
+           the live one in os, it can become the insertion anchor below */
+        os[oldLastIndex--] = ns[newLastIndex--];
     } /* flip-flop case, nodes have been swapped, in some way or another
                both could have been swapped.
                -> [ a b c ] <- old children
@@ -618,7 +621,9 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
       swapDOMRef(oLast, oFirst, parent, context);
       swap<VTree<T>>(os, oldFirstIndex, oldLastIndex);
       diff(os[oldFirstIndex++], ns[newFirstIndex++], parent, context);
-      diff(os[oldLastIndex--], ns[newLastIndex--], parent, context);
+      diff(os[oldLastIndex], ns[newLastIndex], parent, context);
+      /* keep the live node in os, as above */
+      os[oldLastIndex--] = ns[newLastIndex--];
     } /* Or just one could be swapped (d's align here)
         This is top left and bottom right match case.
         We move d to end of list, mutate old vdom to reflect the change
@@ -642,7 +647,9 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
       }
       /* swap positions in old vdom */
       os.splice(oldLastIndex, 0, os.splice(oldFirstIndex, 1)[0]);
-      diff(os[oldLastIndex--], ns[newLastIndex--], parent, context);
+      diff(os[oldLastIndex], ns[newLastIndex], parent, context);
+      /* keep the live node in os, as above */
+      os[oldLastIndex--] = ns[newLastIndex--];
     } /* This is top right and bottom lefts match case.
          We move d to end of list, mutate old vdom to reflect the change
          -> [ b a d ] <- old children
