@@ -504,8 +504,23 @@ function create<T>(n: VTree<T>, parent: T, context: DrawingContext<T>): void {
   createElement(parent, OP.APPEND, null, n, context);
 }
 
-function insertBefore<T>(parent: T, n: VTree<T>, o: VTree<T> | null, context: DrawingContext<T>): void {
-  const anchor = o ? (getFirstDOMRef(o) ?? context.nextSibling(o)) : null;
+/* First DOM node owned by os[i] or by a later child in os, else endAnchor.
+   Children that own no DOM nodes (a VComp or VFrag that renders nothing) are
+   skipped, as is os[skip] (the child about to be moved). syncChildren keeps os
+   in DOM order as it goes, so this is where "before os[i]" is in the DOM. The
+   vtree nextSibling links cannot be used for that: they still describe the
+   order before the sync, and stop at the end of the list instead of at
+   endAnchor. */
+function firstRefFrom<T>(os: Array<VTree<T>>, i: number, skip: number, endAnchor: T | null): T | null {
+  for (; i < os.length; i++) {
+    if (i === skip) continue;
+    const ref = getFirstDOMRef(os[i]);
+    if (ref) return ref;
+  }
+  return endAnchor;
+}
+
+function insertBefore<T>(parent: T, n: VTree<T>, anchor: T | null, context: DrawingContext<T>): void {
   if (anchor) {
     forEachDOMRef(n, ref => context.insertBefore(parent, ref, anchor));
   } else {
@@ -513,7 +528,7 @@ function insertBefore<T>(parent: T, n: VTree<T>, o: VTree<T> | null, context: Dr
   }
 }
 
-function swapDOMRef<T>(oLast: VTree<T>, oFirst: VTree<T>, parent: T, context: DrawingContext<T>): void {
+function swapDOMRef<T>(oLast: VTree<T>, oFirst: VTree<T>, parent: T, context: DrawingContext<T>, afterLast: T | null, beforeFirst: T | null): void {
   // dmj: Optimization to use 'swapDOMRefs' if the two nodes being operated on are either VNode or VText.
   const oLastRef = getFirstDOMRef(oLast);
   const oFirstRef = getFirstDOMRef(oFirst);
@@ -525,8 +540,8 @@ function swapDOMRef<T>(oLast: VTree<T>, oFirst: VTree<T>, parent: T, context: Dr
   const lastRef = getLastDOMRef(oLast);
   const tmp = lastRef
     ? (lastRef as unknown as Node).nextSibling as unknown as T | null
-    : context.nextSibling(oLast);
-  const anchor = getFirstDOMRef(oFirst) ?? context.nextSibling(oFirst);
+    : afterLast;
+  const anchor = oFirstRef ?? beforeFirst;
   // Move all of oLast before oFirst's first node
   if (anchor) {
     forEachDOMRef(oLast, ref => context.insertBefore(parent, ref, anchor));
@@ -575,10 +590,7 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
       // Back-processed nodes (oFirst) are already in their correct DOM positions
       // and must take priority as the insertion anchor over endAnchor. endAnchor
       // is only the right fallback when the old list was truly empty (no oFirst).
-      const oFirstRef = oFirst
-        ? (getFirstDOMRef(oFirst) ?? context.nextSibling(oFirst))
-        : null;
-      const anchor = oFirstRef ?? endAnchor;
+      const anchor = firstRefFrom(os, oldFirstIndex, -1, endAnchor);
       if (anchor) {
         createElement(parent, OP.INSERT_BEFORE, anchor, nFirst, context);
       } else {
@@ -617,7 +629,9 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
                -> [ c b a ] <- new children
       */
      else if (oFirst.key === nLast.key && nFirst.key === oLast.key) {
-      swapDOMRef(oLast, oFirst, parent, context);
+      swapDOMRef(oLast, oFirst, parent, context,
+        firstRefFrom(os, oldLastIndex + 1, -1, endAnchor),
+        firstRefFrom(os, oldFirstIndex + 1, oldLastIndex, endAnchor));
       swap<VTree<T>>(os, oldFirstIndex, oldLastIndex);
       diff(os[oldFirstIndex++], ns[newFirstIndex++], parent, context);
       diff(os[oldLastIndex--], ns[newLastIndex--], parent, context);
@@ -636,7 +650,7 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
       const lastRef = getLastDOMRef(oLast);
       const afterOLast = lastRef
         ? (lastRef as unknown as Node).nextSibling as unknown as T | null
-        : context.nextSibling(oLast);
+        : firstRefFrom(os, oldLastIndex + 1, -1, endAnchor);
       if (afterOLast) {
         forEachDOMRef(oFirst, ref => context.insertBefore(parent, ref, afterOLast));
       } else {
@@ -655,7 +669,7 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
          and now we happy path */
     else if (oLast.key === nFirst.key) {
       /* insertAfter */
-      insertBefore(parent, oLast, oFirst, context);
+      insertBefore(parent, oLast, firstRefFrom(os, oldFirstIndex, oldLastIndex, endAnchor), context);
       /* swap positions in old vdom */
       os.splice(oldFirstIndex, 0, os.splice(oldLastIndex, 1)[0]);
       diff(os[oldFirstIndex++], nFirst, parent, context);
@@ -696,7 +710,7 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
         /* optionally perform `diff` here */
         diff(os[oldFirstIndex++], nFirst, parent, context);
         /* Swap DOM references */
-        insertBefore(parent, node, os[oldFirstIndex], context);
+        insertBefore(parent, node, firstRefFrom(os, oldFirstIndex, -1, endAnchor), context);
         /* increment counters */
         newFirstIndex++;
       } /* If new key was *not* found in the old map this means it must now be created, example below
@@ -710,7 +724,7 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
         -> [ b e a j   ] <- new children
              ^
         */ else {
-            const anchor = getFirstDOMRef(oFirst) ?? context.nextSibling(oFirst);
+            const anchor = firstRefFrom(os, oldFirstIndex, -1, endAnchor);
             if (anchor) {
               createElement(parent, OP.INSERT_BEFORE, anchor, nFirst, context);
             } else {
