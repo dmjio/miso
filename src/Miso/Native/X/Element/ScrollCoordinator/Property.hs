@@ -13,7 +13,8 @@
 ----------------------------------------------------------------------------
 module Miso.Native.X.Element.ScrollCoordinator.Property
   ( -- *** Property
-    androidNestedScrollAsChild_
+    androidAdaptToEmptySlot_
+  , androidNestedScrollAsChild_
   , bounces_
   , enableScroll_
   , enableScrollBar_
@@ -41,6 +42,16 @@ instance ToJSON RefreshMode where
   toJSON RefreshNone = "none"
   toJSON RefreshPage = "page"
   toJSON RefreshFold = "fold"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/scroll-coordinator.html#android-adapt-to-empty-slot
+--
+-- *Android* only. Adapts the offset of the coordinator when the active slot is
+-- empty, or is shorter than the app bar and cannot scroll vertically.
+--
+-- Default Value: @False@
+--
+androidAdaptToEmptySlot_ :: Bool -> Attribute model action
+androidAdaptToEmptySlot_ = boolProp "android-adapt-to-empty-slot"
 -----------------------------------------------------------------------------
 -- | https://lynxjs.org/api/elements/built-in/scroll-coordinator.html#android-nested-scroll-as-child
 --
