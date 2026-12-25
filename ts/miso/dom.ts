@@ -584,7 +584,9 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
       } else {
         create(nFirst, parent, context);
       }
-      os.splice(newFirstIndex, 0, nFirst);
+      os.splice(oldFirstIndex, 0, nFirst);
+      oldFirstIndex++;
+      oldLastIndex++;
       newFirstIndex++;
     } /* No more new nodes, delete all remaining nodes in old list
          -> [ a b c ] <- old children
