@@ -276,7 +276,7 @@ See the [DeepWiki](https://deepwiki.com/dmjio/miso) entry for an AI-assisted exp
 For (client/server) applications, the recommended layout is a single `.cabal` file with separate executable stanzas conditioned on the compiler target. An example of this structure is the [haskell-miso.org source](https://github.com/haskell-miso/haskell-miso.org/blob/master/haskell-miso.cabal).
 
 > [!TIP]
-> For a worked example of a Nix-based client/server deployment, see the [nix scripts](https://github.com/haskell-miso/haskell-miso.org/blob/master/default.nix) for [haskell-miso.org](https://haskell-miso.org).
+> For a worked example of a Nix-based client/server deployment, see the [nix flake](https://github.com/haskell-miso/haskell-miso.org/blob/master/flake.nix) for [haskell-miso.org](https://haskell-miso.org).
 
 ## Examples
 
@@ -365,7 +365,7 @@ iOS and Android applications are supported via [LynxJS](https://lynxjs.org). See
 
 ## Nix <img src="https://raw.githubusercontent.com/NixOS/nixos-artwork/refs/heads/master/logo/nix-snowflake-colours.svg" alt="nixos-snowflake" width="25"/>
 
-`Nix` provides a reproducible environment for building, configuring, and deploying applications. The [haskell-miso.org](https://github.com/dmjio/miso/tree/master/haskell-miso.org) source serves as a reference for this workflow.
+`Nix` provides a reproducible environment for building, configuring, and deploying applications. The [haskell-miso.org](https://github.com/haskell-miso/haskell-miso.org) source serves as a reference for this workflow.
 
 ### Pinning nixpkgs 📌
 
