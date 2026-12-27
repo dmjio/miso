@@ -181,6 +181,7 @@ import           Prelude hiding ((.))
 #endif
 import           System.IO.Unsafe (unsafePerformIO)
 #ifdef __MHS__
+import           Mhs.Extract (nodeAddr)
 import           System.Mem (performGC)
 #else
 import           System.Mem.StableName (makeStableName)
@@ -413,12 +414,17 @@ mkGetModel vcompId initialModel = do
         pure currentModel
 -----------------------------------------------------------------------------
 -- | Diffs two values (models, props, context), returning True if they differ
--- and a redraw / propagation is necessary. Pointer equality via 'StableName'
--- is used as a fast path before falling back to 'Eq'.
+-- and a redraw / propagation is necessary. Pointer equality is used as a fast
+-- path before falling back to 'Eq': via 'StableName' on GHC, and via the heap
+-- node address on MicroHs.
 dirtyCheck :: Eq a => a -> a -> Bool
 #ifdef __MHS__
--- MicroHs has no stable names, so only the structural comparison is done.
-dirtyCheck c n = c /= n
+-- MicroHs has no stable names, but its collector does not move heap nodes, so
+-- two live values at the same node address are the same value. Both sides are
+-- forced first so that a thunk is not compared with its own result. Different
+-- addresses prove nothing (one side may sit behind an indirection), so that
+-- case falls back to the structural comparison, as on GHC.
+dirtyCheck c n = c `seq` n `seq` (nodeAddr c /= nodeAddr n && c /= n)
 #else
 dirtyCheck c n = unsafePerformIO $ do
   currentName <- c `seq` makeStableName c
