@@ -772,7 +772,7 @@ function swapDOMRef(oLast, oFirst, parent, context) {
   }
 }
 function syncChildren(os, ns, parent, context, endAnchor = null) {
-  var oldFirstIndex = 0, newFirstIndex = 0, oldLastIndex = os.length - 1, newLastIndex = ns.length - 1, tmp, nFirst, nLast, oLast, oFirst, found, node;
+  var oldFirstIndex = 0, newFirstIndex = 0, oldLastIndex = os.length - 1, newLastIndex = ns.length - 1, tmp, nFirst, nLast, oLast, oFirst, found;
   for (;; ) {
     if (newFirstIndex > newLastIndex && oldFirstIndex > oldLastIndex) {
       break;
@@ -828,7 +828,6 @@ function syncChildren(os, ns, parent, context, endAnchor = null) {
       while (tmp <= oldLastIndex) {
         if (os[tmp].key === nFirst.key) {
           found = true;
-          node = os[tmp];
           break;
         }
         tmp++;
@@ -836,7 +835,7 @@ function syncChildren(os, ns, parent, context, endAnchor = null) {
       if (found) {
         os.splice(oldFirstIndex, 0, os.splice(tmp, 1)[0]);
         diff(os[oldFirstIndex++], nFirst, parent, context);
-        insertBefore(parent, node, os[oldFirstIndex], context);
+        insertBefore(parent, nFirst, os[oldFirstIndex], context);
         newFirstIndex++;
       } else {
         const anchor = getFirstDOMRef(oFirst) ?? context.nextSibling(oFirst);
