@@ -1,5 +1,5 @@
 // ts/miso/util.ts
-var version = "1.15.0.0";
+var version = "1.16.0.0";
 function onBTS() {
   return typeof __BACKGROUND__ !== "undefined" && __BACKGROUND__;
 }
@@ -789,7 +789,9 @@ function syncChildren(os, ns, parent, context, endAnchor = null) {
       } else {
         create(nFirst, parent, context);
       }
-      os.splice(newFirstIndex, 0, nFirst);
+      os.splice(oldFirstIndex, 0, nFirst);
+      oldFirstIndex++;
+      oldLastIndex++;
       newFirstIndex++;
     } else if (newFirstIndex > newLastIndex) {
       tmp = oldLastIndex;

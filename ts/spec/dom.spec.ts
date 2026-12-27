@@ -1,5 +1,5 @@
 import { diff } from '../miso/dom';
-import { vnode, vcomp, vtext, vnodeKeyed, vtextKeyed } from '../miso/smart';
+import { vnode, vcomp, vtext, vnodeKeyed, vtextKeyed, vfragKeyed } from '../miso/smart';
 import { VNode, VText, VTree, DOMRef } from '../miso/types';
 import { test, expect, describe, afterEach, beforeAll } from 'bun:test';
 import { drawingContext } from '../miso/context/dom';
@@ -16,6 +16,25 @@ beforeAll(() => {
 afterEach(() => {
   document.body.innerHTML = '';
 });
+
+/* text of each DOM child of a node, in DOM order */
+function domOrder(node: VNode<DOMRef>): string[] {
+  return Array.from(node.domRef.childNodes).map((child) => child.textContent ?? '');
+}
+
+/* tag name of each element child of document.body, in DOM order */
+function bodyTags(): string[] {
+  return Array.from(document.body.children).map((el) => el.tagName.toLowerCase());
+}
+
+/* diff a keyed list from one set of keys to another, return the resulting DOM order */
+function keyedOrder(from: string[], to: string[]): string[] {
+  const currentNode = vnode<DOMRef>({ children: from.map((k) => vnodeKeyed<DOMRef>('div', k)) });
+  diff<DOMRef>(null, currentNode, document.body, drawingContext);
+  const newNode = vnode<DOMRef>({ children: to.map((k) => vnodeKeyed<DOMRef>('div', k)) });
+  diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
+  return domOrder(newNode);
+}
 
 describe('DOM tests', () => {
   test('Should be null when diffing two null virtual DOMs', () => {
@@ -422,9 +441,11 @@ describe('DOM tests', () => {
 
     diff<DOMRef>(null, currentNode, document.body, drawingContext);
     expect(create).toBe(1);
+    expect(bodyTags()).toEqual(['div']);
 
     diff<DOMRef>(currentNode, null, document.body, drawingContext);
     expect(destroy).toBe(1);
+    expect(document.body.childNodes.length).toBe(0);
   });
 
   test('Should call entire mounting lifecycle', () => {
@@ -443,9 +464,11 @@ describe('DOM tests', () => {
     });
     diff<DOMRef>(null, currentNode, document.body, drawingContext);
     expect(mount).toBe(1);
+    expect(bodyTags()).toEqual(['div']);
 
     diff<DOMRef>(currentNode, null, document.body, drawingContext);
     expect(unmount).toBe(1);
+    expect(document.body.childNodes.length).toBe(0);
   });
 
 
@@ -463,9 +486,11 @@ describe('DOM tests', () => {
 
     diff<DOMRef>(null, currentNode, document.body, drawingContext);
     expect(create).toBe(1);
+    expect(bodyTags()).toEqual(['div']);
 
     diff<DOMRef>(currentNode, null, document.body, drawingContext);
     expect(destroy).toBe(1);
+    expect(document.body.childNodes.length).toBe(0);
   });
 
   test('Should pass the domRef to onDestroyed and onBeforeDestroyed', () => {
@@ -505,9 +530,11 @@ describe('DOM tests', () => {
       children: [child],
     });
     diff<DOMRef>(null, parent, document.body, drawingContext);
+    expect(bodyTags()).toEqual(['div']);
     diff<DOMRef>(parent, null, document.body, drawingContext);
     expect(destroy).toBe(1);
     expect(childDestroy).toBe(1);
+    expect(document.body.childNodes.length).toBe(0);
   });
 
   test('Should call onBeforeDestroyed recursively', () => {
@@ -527,9 +554,11 @@ describe('DOM tests', () => {
       children: [child],
     });
     diff<DOMRef>(null, parent, document.body, drawingContext);
+    expect(bodyTags()).toEqual(['div']);
     diff<DOMRef>(parent, null, document.body, drawingContext);
     expect(destroy).toBe(1);
     expect(childDestroy).toBe(1);
+    expect(document.body.childNodes.length).toBe(0);
   });
 
   test('Should recreate a DOM node when tags are the same but keys are different', () => {
@@ -556,6 +585,10 @@ describe('DOM tests', () => {
       });
     diff<DOMRef>(currentNode, newKeyedNode, document.body, drawingContext);
     expect(destroy).toBe(1);
+    // the old element is gone from the DOM and the new keyed one is in its place
+    expect(document.body.contains(currentNode.domRef)).toBe(false);
+    expect(newKeyedNode.domRef.parentNode).toBe(document.body);
+    expect(document.body.lastChild).toBe(newKeyedNode.domRef);
   });
 
   test('Should execute left-hand side happy path key-window diffing case', () => {
@@ -584,8 +617,7 @@ describe('DOM tests', () => {
       expect(newNode.children[i].key).toBe(currentNode.children[i].key);
       expect((newNode.children[i] as VNode<DOMRef>).domRef).toBe((currentNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['a', 'b', 'c']);
   });
 
   test('Should diff keys properly when keys are prepended', () => {
@@ -604,8 +636,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['2', '1']);
   });
 
   test('Should execute right-hand side happy path key-window diffing case', () => {
@@ -624,8 +655,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['z', 'c']);
   });
 
   test('Should swap nodes', () => {
@@ -644,8 +674,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'a']);
   });
 
   test('Should execute flip-flop case', () => {
@@ -664,8 +693,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['c', 'b', 'a']);
     for (var i = 0; i < 3; i++) {
       expect(currentNode.children[i]).not.toBe(undefined);
       expect(newNode.children[i]).not.toBe(undefined);
@@ -700,8 +728,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect(currentNode.children[i].domRef).toEqual(newNode.children[i].domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(newKids.map((kid) => kid.key));
     for (i = 0; i < 1000; i++) {
       expect(newNode.children[i].key).toBe(currentNode.children[i].key);
       expect(newNode.children[i].children[0].text).toBe(
@@ -741,8 +768,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['a', 'b', 'r', 'k', 'd']);
   });
 
   test('Should handle duplicate keys case', () => {
@@ -773,8 +799,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'b', 'b', 'a', 'a']);
   });
 
   test('Should execute top-right and bottom-left match case', () => {
@@ -803,8 +828,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'g', 'd', 'a']);
   });
 
   test('Should match nothing', () => {
@@ -823,8 +847,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'z', 'j']);
   });
 
   test('Should handle nothing matches case where new key is found in old map', () => {
@@ -856,8 +879,7 @@ describe('DOM tests', () => {
         expect(currentNode.children[i].key).toEqual(newNode.children[i].key);
         expect((currentNode.children[i] as VNode<DOMRef>).domRef).toEqual((newNode.children[i] as VNode<DOMRef>).domRef);
     }
-    expect(currentNode.domRef.children).toEqual(newNode.domRef.children);
-    expect(currentNode.domRef.childNodes).toEqual(newNode.domRef.childNodes);
+    expect(domOrder(newNode)).toEqual(['b', 'c', 'l', 'r', 'k']);
   });
 
   test('Should append new nodes in keys patch', () => {
@@ -875,6 +897,62 @@ describe('DOM tests', () => {
       expect(newNode.children[i].key).toBe(currentNode.children[i].key);
       expect((newNode.children[i] as VNode<DOMRef>).domRef).toBe((currentNode.children[i] as VNode<DOMRef>).domRef);
     }
+    expect(domOrder(newNode)).toEqual(['a', 'c', 'k']);
+  });
+
+  /* The vdom arrays can agree with each other while the DOM is in a different
+     order, so these assert on the DOM children themselves. */
+  test('Should keep DOM order when appending several keyed nodes', () => {
+    expect(keyedOrder(['1'], ['1', '2', '3'])).toEqual(['1', '2', '3']);
+    expect(keyedOrder(['1'], ['1', '2', '3', '4'])).toEqual(['1', '2', '3', '4']);
+    expect(keyedOrder(['1', '2'], ['1', '2', '3', '4', '5'])).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  test('Should keep DOM order when prepending several keyed nodes', () => {
+    expect(keyedOrder(['3'], ['1', '2', '3'])).toEqual(['1', '2', '3']);
+    expect(keyedOrder(['4'], ['1', '2', '3', '4'])).toEqual(['1', '2', '3', '4']);
+  });
+
+  test('Should keep DOM order when inserting several keyed nodes in the middle', () => {
+    expect(keyedOrder(['1', '4'], ['1', '2', '3', '4'])).toEqual(['1', '2', '3', '4']);
+    expect(keyedOrder(['1', '5'], ['1', '2', '3', '4', '5'])).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  test('Should keep DOM order when appending several keyed nodes to a VFrag with a following sibling', () => {
+    const keyed = (keys: string[]) => keys.map((k) => vnodeKeyed<DOMRef>('div', k));
+    const tree = (keys: string[]) => vnode<DOMRef>({
+      children: [vfragKeyed<DOMRef>('frag', keyed(keys)), vnodeKeyed<DOMRef>('div', 'tail')],
+    });
+    const currentNode = tree(['1']);
+    diff<DOMRef>(null, currentNode, document.body, drawingContext);
+    const newNode = tree(['1', '2', '3']);
+    diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
+    expect(domOrder(newNode)).toEqual(['1', '2', '3', 'tail']);
+  });
+
+  test('Should keep DOM order for every keyed list of up to four keys', () => {
+    const lists: string[][] = [];
+    const go = (acc: string[]) => {
+      if (acc.length) lists.push(acc.slice());
+      if (acc.length === 4) return;
+      for (const k of ['1', '2', '3', '4']) {
+        if (!acc.includes(k)) {
+          acc.push(k);
+          go(acc);
+          acc.pop();
+        }
+      }
+    };
+    go([]);
+    const wrong: string[] = [];
+    for (const from of lists) {
+      for (const to of lists) {
+        const got = keyedOrder(from, to);
+        if (got.join() !== to.join()) wrong.push(`[${from}] -> [${to}] gave [${got}]`);
+        document.body.innerHTML = '';
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   test('Should diff keyed text nodes', () => {
@@ -900,6 +978,12 @@ describe('DOM tests', () => {
     for (var i = 0; i < newNode.children.length; i++) {
         expect(newNode.children[i].key).toBe(currentNode.children[i].key);
         expect((newNode.children[i] as VNode<DOMRef>).domRef).toBe((currentNode.children[i] as VNode<DOMRef>).domRef);
+    }
+    expect(domOrder(newNode)).toEqual(['baz', 'baz', 'baz']);
+    // every text is 'baz', so also check the DOM nodes are the keyed ones, in order
+    expect(newNode.domRef.childNodes.length).toBe(3);
+    for (var i = 0; i < newNode.children.length; i++) {
+        expect(newNode.domRef.childNodes[i]).toBe((newNode.children[i] as VText<DOMRef>).domRef);
     }
   });
 
@@ -975,6 +1059,7 @@ describe('DOM tests', () => {
     diff<DOMRef>(container, updated, document.body, drawingContext);
     
     expect(document.body.children[0].childNodes.length).toBe(2);
+    expect(Array.from(document.body.children[0].childNodes).map((child) => child.textContent)).toEqual(['x', 'a']);
   });
 
   test('Should create VText with REPLACE operation', () => {
@@ -1006,6 +1091,7 @@ describe('DOM tests', () => {
     diff<DOMRef>(container, updated, document.body, drawingContext);
     
     expect(document.body.children[0].children.length).toBe(2);
+    expect(Array.from(document.body.children[0].children).map((el) => el.tagName.toLowerCase())).toEqual(['div', 'span']);
   });
 
   test('Should create VNode with onBeforeCreated hook', () => {
@@ -1037,6 +1123,7 @@ describe('DOM tests', () => {
     diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
     // Should not use sync algorithm and just diff normally
     expect(newNode.children.length).toBe(2);
+    expect(domOrder(newNode)).toEqual(['a', 'b']);
   });
 
   test('Should handle shouldSync with new array having undefined keys', () => {
@@ -1056,6 +1143,9 @@ describe('DOM tests', () => {
     diff<DOMRef>(currentNode, newNode, document.body, drawingContext);
     // Should not use sync algorithm
     expect(newNode.children.length).toBe(2);
+    expect(newNode.domRef.childNodes.length).toBe(2);
+    expect(newNode.domRef.childNodes[0]).toBe((newNode.children[0] as VNode<DOMRef>).domRef);
+    expect(newNode.domRef.childNodes[1]).toBe((newNode.children[1] as VNode<DOMRef>).domRef);
   });
 
   test('Should preserve VComp child when keys match', () => {
@@ -1092,6 +1182,9 @@ describe('DOM tests', () => {
     expect(componentMounted2).toBe(false);
     // Should have preserved child from comp1
     expect(comp2.child).toBe(comp1.child);
+    // and the DOM still holds exactly the first component's element
+    expect(document.body.childNodes.length).toBe(1);
+    expect(document.body.firstChild).toBe((comp1.child as VNode<DOMRef>).domRef);
   });
 
   test('Should handle recursive drill for nested components', () => {
@@ -1109,6 +1202,8 @@ describe('DOM tests', () => {
     diff<DOMRef>(null, outerComp, document.body, drawingContext);
     expect(outerComponentMounted).toBe(true);
     expect(outerComp.child).toBeTruthy();
+    expect(bodyTags()).toEqual(['div']);
+    expect(document.body.firstChild).toBe((outerComp.child as VNode<DOMRef>).domRef);
   });
 
   test('Should handle component with same key not remounting', () => {
@@ -1127,6 +1222,7 @@ describe('DOM tests', () => {
     
     diff<DOMRef>(null, comp, document.body, drawingContext);
     expect(mountCount).toBe(1);
+    expect(bodyTags()).toEqual(['div']);
     
     const comp2 = vcomp<DOMRef>({
       mount: (parent) => {
@@ -1143,6 +1239,8 @@ describe('DOM tests', () => {
     diff<DOMRef>(comp, comp2, document.body, drawingContext);
     expect(mountCount).toBe(1);
     expect(comp2.child).toBe(comp.child);
+    // the second component's span was never created
+    expect(bodyTags()).toEqual(['div']);
   });
 
   test('Should call VNode onCreated hook in callCreated', () => {
@@ -1247,6 +1345,7 @@ describe('DOM tests', () => {
     
     expect(mountCalled).toBe(true);
     expect(comp.child).toBeTruthy();
+    expect(bodyTags()).toEqual(['div']);
   });
 
   test('Should handle VComp creation with OP.INSERT_BEFORE (keyed insert into list)', () => {
@@ -1299,6 +1398,7 @@ describe('DOM tests', () => {
     expect(outerMounted).toBe(true);
     expect(outerComp.child).toBeTruthy();
     expect(outerComp.child.type).toBe(1); // VNode type
+    expect(bodyTags()).toEqual(['div']);
   });
 
   test('Should handle canvas draw callback', () => {
@@ -1331,6 +1431,7 @@ describe('DOM tests', () => {
     });
     
     diff<DOMRef>(null, first, document.body, drawingContext);
+    expect(bodyTags()).toEqual(['span']);
     
     const second = vcomp<DOMRef>({
       mount: (parent) => {
@@ -1346,6 +1447,8 @@ describe('DOM tests', () => {
     diff<DOMRef>(first, second, document.body, drawingContext);
     expect(firstUnmounted).toBe(true);
     expect(secondMounted).toBe(true);
+    // the first component's element is replaced, not left behind
+    expect(bodyTags()).toEqual(['div']);
   });
 
   test('Should replace VNode with another VNode via replace', () => {
@@ -1374,6 +1477,7 @@ describe('DOM tests', () => {
     diff<DOMRef>(null, comp, document.body, drawingContext);
     expect(mounted).toBe(true);
     expect(comp.child.type).toBe(1);  // VNode
+    expect(bodyTags()).toEqual(['article']);
   });
 
   test('Should get DOM reference from drilled VComp', () => {
@@ -1391,6 +1495,8 @@ describe('DOM tests', () => {
     // Verify that mount callback was invoked and child was set
     expect(comp.child).toBeTruthy();
     expect(comp.componentId).toBe(1);
+    expect(bodyTags()).toEqual(['section']);
+    expect(document.body.firstChild).toBe((comp.child as VNode<DOMRef>).domRef);
   });
 
   test('Should create VText with INSERT_BEFORE in createElement', () => {
