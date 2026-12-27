@@ -653,11 +653,13 @@ function syncChildren<T>(os: Array<VTree<T>>, ns: Array<VTree<T>>, parent: T, co
          -> [ d b a ] <- new children
          and now we happy path */
     else if (oLast.key === nFirst.key) {
-      /* insertAfter */
-      insertBefore(parent, oLast, oFirst, context);
       /* swap positions in old vdom */
       os.splice(oldFirstIndex, 0, os.splice(oldLastIndex, 1)[0]);
       diff(os[oldFirstIndex++], nFirst, parent, context);
+      /* Move nFirst after the diff, not oLast before it: an old node that
+         renders nothing (an empty VFrag) has no DOM to move, and diff would
+         leave what replaces it at the back */
+      insertBefore(parent, nFirst, oFirst, context);
       newFirstIndex++;
     } /* The 'you're screwed' case, nothing aligns, pull the ripcord,
         do something more fancy. This can happen when the list is sorted, for example.

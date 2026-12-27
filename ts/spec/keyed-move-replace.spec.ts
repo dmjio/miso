@@ -1,5 +1,5 @@
 import { diff } from '../miso/dom';
-import { vnode, vnodeKeyed } from '../miso/smart';
+import { vnode, vnodeKeyed, vfragKeyed, vtextKeyed } from '../miso/smart';
 import { VNode, VTree, DOMRef } from '../miso/types';
 import { test, expect, describe, afterEach } from 'bun:test';
 import { drawingContext } from '../miso/context/dom';
@@ -27,6 +27,8 @@ function diffKids(from: Array<VTree<DOMRef>>, to: Array<VTree<DOMRef>>): VNode<D
 
 const li = (key: string) => vnodeKeyed<DOMRef>('li', key);
 const p = (key: string) => vnodeKeyed<DOMRef>('p', key);
+const span = () => vnode<DOMRef>({ tag: 'span' });
+const frag = (key: string, kids: Array<VTree<DOMRef>>) => vfragKeyed<DOMRef>(key, kids);
 
 /* When no end of the window matches, syncChildren searches the old list for
    the new first key and moves that node to the front. If the node also changed
@@ -61,5 +63,86 @@ describe('keyed child moved to the front and replaced under the same key', () =>
     const newNode = diffKids([li('1'), moved, li('3')], [li('2'), li('4'), li('5')]);
     expect(domChildren(newNode)).toEqual(['li:2', 'li:4', 'li:5']);
     expect(newNode.domRef.childNodes[0]).toBe(moved.domRef);
+  });
+
+  test('Should move two replacements in a row', () => {
+    const newNode = diffKids(
+      [li('1'), li('2'), li('3'), li('4')],
+      [p('2'), p('3'), li('9'), li('8')],
+    );
+    expect(domChildren(newNode)).toEqual(['p:2', 'p:3', 'li:9', 'li:8']);
+  });
+
+  test('Should move a fragment that replaces an element', () => {
+    const newNode = diffKids(
+      [li('1'), li('2'), li('3')],
+      [frag('2', [span(), span()]), li('4'), li('5')],
+    );
+    expect(domChildren(newNode)).toEqual(['span:', 'span:', 'li:4', 'li:5']);
+  });
+
+  test('Should move an element that replaces a fragment', () => {
+    const newNode = diffKids(
+      [li('1'), frag('2', [span(), span()]), li('3')],
+      [li('2'), li('4'), li('5')],
+    );
+    expect(domChildren(newNode)).toEqual(['li:2', 'li:4', 'li:5']);
+  });
+
+  test('Should move every child of a fragment that grows as it moves', () => {
+    const newNode = diffKids(
+      [li('1'), frag('2', [span()]), li('3')],
+      [frag('2', [span(), span(), span()]), li('4'), li('5')],
+    );
+    expect(domChildren(newNode)).toEqual(['span:', 'span:', 'span:', 'li:4', 'li:5']);
+  });
+
+  test('Should move an element that replaces an empty fragment', () => {
+    const newNode = diffKids([li('1'), frag('2', []), li('3')], [p('2'), li('4'), li('5')]);
+    expect(domChildren(newNode)).toEqual(['p:2', 'li:4', 'li:5']);
+  });
+
+  test('Should move an element that replaces keyed text', () => {
+    const newNode = diffKids(
+      [li('1'), vtextKeyed<DOMRef>('x', '2'), li('3')],
+      [p('2'), li('4'), li('5')],
+    );
+    expect(domChildren(newNode)).toEqual(['p:2', 'li:4', 'li:5']);
+  });
+});
+
+/* The other branches of syncChildren that move a keyed child, for the same
+   change (a move and a new tag or type in one update). */
+describe('keyed child moved by an end match and replaced under the same key', () => {
+  test('Should replace a child moved from the back to the front', () => {
+    const newNode = diffKids([li('1'), li('2'), li('3')], [p('3'), li('1'), li('2')]);
+    expect(domChildren(newNode)).toEqual(['p:3', 'li:1', 'li:2']);
+  });
+
+  test('Should replace a child moved from the front to the back', () => {
+    const newNode = diffKids([li('1'), li('2'), li('3')], [li('2'), li('3'), p('1')]);
+    expect(domChildren(newNode)).toEqual(['li:2', 'li:3', 'p:1']);
+  });
+
+  test('Should replace both children of a swap', () => {
+    const newNode = diffKids([li('1'), li('2'), li('3')], [p('3'), li('2'), p('1')]);
+    expect(domChildren(newNode)).toEqual(['p:3', 'li:2', 'p:1']);
+  });
+
+  test('Should replace a child matched at the back, after new children', () => {
+    const newNode = diffKids([li('1'), li('2')], [li('3'), li('4'), p('2')]);
+    expect(domChildren(newNode)).toEqual(['li:3', 'li:4', 'p:2']);
+  });
+
+  test('Should place an element that replaces an empty fragment moved to the back', () => {
+    const newNode = diffKids([frag('1', []), li('2'), li('3')], [li('2'), li('3'), p('1')]);
+    expect(domChildren(newNode)).toEqual(['li:2', 'li:3', 'p:1']);
+  });
+
+  /* The back-to-front branch used to move the old node before diff. An empty
+     fragment has nothing to move, so the p stayed at the back (li 1, li 2, p 3). */
+  test('Should place an element that replaces an empty fragment moved to the front', () => {
+    const newNode = diffKids([li('1'), li('2'), frag('3', [])], [p('3'), li('1'), li('2')]);
+    expect(domChildren(newNode)).toEqual(['p:3', 'li:1', 'li:2']);
   });
 });
