@@ -65,7 +65,7 @@ It makes heavy use of the [GHC JavaScript FFI](https://ghc.gitlab.haskell.org/gh
 - [Nix](#nix-)
   - [Pinning nixpkgs](#pinning-nixpkgs-)
   - [Binary cache](#binary-cache)
-- [Community](#community-)
+- [Community](#community-octocat)
 - [Maintainers](#maintainers)
 - [Commercial](#commercial-)
 - [Contributing](#contributing)
