@@ -5,7 +5,6 @@
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE KindSignatures #-}
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE GADTs #-}
 {-# LANGUAGE CPP #-}
 -----------------------------------------------------------------------------
 -- |
