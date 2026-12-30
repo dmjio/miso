@@ -668,3 +668,88 @@ jobs:
          name: harmony-hap-${{ matrix.bundle }}
          path: sample-app-native/harmony/entry/build/default/outputs/default/entry-default-unsigned.hap
          if-no-files-found: error
+
+  # Runs the conformance fixture, built by GHC-JS and by MicroHs, in the
+  # HarmonyOS host on an OpenHarmony emulator (Oniro's, open source, a QEMU
+  # image): see sample-app-native/harmony/conformance-test.sh. OpenHarmony is
+  # what HarmonyOS is built on, not HarmonyOS itself, so this does not cover
+  # Huawei's own parts of the system. It uses the HAPs build-harmony made, with
+  # the conformance bundle in place of the gallery for GHC-JS.
+  test-openharmony:
+    runs-on: ubuntu-latest
+    needs: [build-bundle, build-harmony]
+    # Runs when either build-harmony entry failed, so that the other compiler's
+    # test still runs; an entry whose HAP was not built stops at the download.
+    if: ${{ !cancelled() }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: ghc-js
+            hap: harmony-hap-lynx-bundle
+            bundle: lynx-bundle-conformance
+          - compiler: mhs
+            hap: harmony-hap-lynx-bundle-mhs
+            bundle: lynx-bundle-mhs
+    steps:
+     - uses: actions/checkout@v7.0.1
+
+     - name: Download the HAP build-harmony made
+       uses: actions/download-artifact@v8.0.1
+       with:
+         name: ${{ matrix.hap }}
+         path: hap
+
+     - name: Download the conformance bundle
+       uses: actions/download-artifact@v8.0.1
+       with:
+         name: ${{ matrix.bundle }}
+         path: conformance-bundle
+
+     - name: Setup hdc (OpenHarmony SDK toolchains)
+       id: sdk
+       uses: openharmony-rs/setup-ohos-sdk@b312caf8a43bb836aa24c08f65f97e1f09a89cad # v1.0.1
+       with:
+         version: '6.1'
+         components: toolchains
+
+     - name: Install QEMU
+       run: |
+         sudo apt-get update
+         sudo apt-get install -y --no-install-recommends qemu-system-x86 ipxe-qemu libatomic1
+
+     - name: Enable KVM
+       run: |
+         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+         sudo udevadm control --reload-rules
+         sudo udevadm trigger --name-match=kvm
+
+     - name: Download the emulator (Oniro 7.0.7)
+       run: |
+         curl -fsSL --retry 5 -o "$RUNNER_TEMP/oniro.zip" \
+           https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.7/oniro_emulator.zip
+         echo "35ffe1c830e4e6bbdf9908a5c61c4a9df074b9c71da200b7c912ba7ced903b56  $RUNNER_TEMP/oniro.zip" | sha256sum -c
+         unzip -q "$RUNNER_TEMP/oniro.zip" -d "$RUNNER_TEMP/oniro"
+         rm "$RUNNER_TEMP/oniro.zip"
+
+     - name: Make the OpenHarmony HAP
+       run: |
+         sample-app-native/harmony/openharmony-hap.py hap/entry-default-unsigned.hap \
+           conformance.hap conformance-bundle/main.lynx.bundle
+
+     - name: Run the conformance fixture on the emulator
+       run: |
+         HDC=$(find "${{ steps.sdk.outputs.sdk-path }}" -name hdc -type f | head -n 1)
+         export HDC
+         EMULATOR=$(dirname "$(find "$RUNNER_TEMP/oniro" -name run.sh | head -n 1)")
+         export EMULATOR
+         sample-app-native/harmony/conformance-test.sh conformance.hap conformance-out
+
+     - name: Upload screenshots and logs
+       if: ${{ !cancelled() }}
+       uses: actions/upload-artifact@v7.0.1
+       with:
+         name: conformance-openharmony-${{ matrix.compiler }}
+         path: conformance-out
+         if-no-files-found: warn

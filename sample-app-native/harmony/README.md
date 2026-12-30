@@ -45,3 +45,21 @@ releases that CI uses (`ErBWs/setup-ohos`).
 To install it on a device or emulator, sign it: open this directory in DevEco
 Studio and let it create a debug signature (File > Project Structure > Signing
 Configs). That needs a Huawei developer account.
+
+## Conformance test
+`conformance-test.sh` runs the conformance fixture (`../Conformance.hs`) in this
+host on [Oniro's OpenHarmony emulator](https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases)
+(x86_64 Linux with KVM and QEMU), taps every probe and checks the result, like
+`../android/conformance-test.sh`. CI runs it for the GHC-JS and MicroHs bundles
+(`test-openharmony`). OpenHarmony is the open-source base of HarmonyOS, so this
+does not cover Huawei's own parts of the system.
+
+```
+./openharmony-hap.py entry/build/default/outputs/default/entry-default-unsigned.hap conformance.hap main.lynx.bundle
+EMULATOR=path/to/oniro/images ./conformance-test.sh conformance.hap
+```
+
+`openharmony-hap.py` marks the HAP as an OpenHarmony app, puts the conformance
+bundle in it and adds a stand-in for `libjsvm.so`, which the emulator lacks and
+PrimJS links to. Lynx 4.0.3 does not print the main thread's `console.log` in the
+device log, so the test checks the main-thread probes on the screen.
