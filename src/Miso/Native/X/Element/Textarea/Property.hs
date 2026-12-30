@@ -16,6 +16,7 @@ module Miso.Native.X.Element.Textarea.Property
     androidFullscreenMode_
   , bounces_
   , confirmType_
+  , defaultValue_
   , disabled_
   , enableScrollBar_
   , inputFilter_
@@ -96,6 +97,16 @@ bounces_ = boolProp "bounces"
 --
 confirmType_ :: ConfirmType -> Attribute model action
 confirmType_ = prop "confirm-type"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/textarea.html#default-value
+--
+-- Initial content of the \<textarea\>. It only applies on the first render, and does
+-- not trigger @bindinput@.
+--
+-- > defaultValue_ "hello"
+--
+defaultValue_ :: MisoString -> Attribute model action
+defaultValue_ = textProp "default-value"
 -----------------------------------------------------------------------------
 -- | https://lynxjs.org/api/elements/built-in/textarea.html#disabled
 --

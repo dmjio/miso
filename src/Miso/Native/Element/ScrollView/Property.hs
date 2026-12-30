@@ -21,6 +21,7 @@ module Miso.Native.Element.ScrollView.Property
   , upperThreshold_
   , lowerThreshold_
   , scrollBarEnable_
+  , experimentalAndroidEnableNewOverflow_
   ) where
 -----------------------------------------------------------------------------
 import           Miso.String (MisoString)
@@ -101,4 +102,17 @@ lowerThreshold_ = textProp "lower-threshold"
 --
 scrollBarEnable_ :: Bool -> Attribute model action
 scrollBarEnable_ = boolProp "scroll-bar-enable"
+-----------------------------------------------------------------------------
+-- | https://lynxjs.org/api/elements/built-in/scroll-view.html#experimental-android-enable-new-overflow
+--
+-- *Android* only, from Lynx 4.2 (experimental). Uses the new implementation of
+-- overflow clipping for \<scroll-view\>. Lynx turns it on by default; pass
+-- 'False' for the clipping of Lynx 4.1 and earlier.
+--
+-- > experimentalAndroidEnableNewOverflow_ False
+--
+-- Default Value: 'True'
+--
+experimentalAndroidEnableNewOverflow_ :: Bool -> Attribute model action
+experimentalAndroidEnableNewOverflow_ = boolProp "experimental-android-enable-new-overflow"
 -----------------------------------------------------------------------------
