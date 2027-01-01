@@ -478,25 +478,28 @@ function mountComponent<T>(parent: T, op : OP, replacing: T | null, n: VComp<T>,
   n.child = mounted.componentTree;
   mounted.componentTree.parent = n;
   const componentDOMRef = getFirstDOMRef(mounted.componentTree);
-  if (mounted.componentTree.type !== VTreeType.VComp) {
-    if (op === OP.REPLACE && replacing) {
-      if (!componentDOMRef) {
-        context.removeChild(parent, replacing);
-      } else if (mounted.componentTree.type === VTreeType.VFrag) {
-        forEachDOMRef(mounted.componentTree, ref => context.insertBefore(parent, ref, replacing));
-        context.removeChild(parent, replacing);
-      } else {
-        context.replaceChild(parent, componentDOMRef, replacing);
-      }
-    } else if (op === OP.INSERT_BEFORE) {
-      if (replacing) {
-        forEachDOMRef(mounted.componentTree, ref => context.insertBefore(parent, ref, replacing));
-      } else {
-        forEachDOMRef(mounted.componentTree, ref => context.appendChild(parent, ref));
-      }
+  /* mount() appended the component's DOM to the end of parent. That is also
+     true when the component's root is itself a component (the inner mount ran
+     inside the outer one), so the tree still has to be moved into place: the
+     DOM ref helpers drill through VComp to the nodes it owns. */
+  if (op === OP.REPLACE && replacing) {
+    if (!componentDOMRef) {
+      context.removeChild(parent, replacing);
+    } else if (mounted.componentTree.type === VTreeType.VFrag || mounted.componentTree.type === VTreeType.VComp) {
+      /* may own several DOM nodes */
+      forEachDOMRef(mounted.componentTree, ref => context.insertBefore(parent, ref, replacing));
+      context.removeChild(parent, replacing);
+    } else {
+      context.replaceChild(parent, componentDOMRef, replacing);
     }
-    // OP.APPEND: mount() already appended in order
+  } else if (op === OP.INSERT_BEFORE) {
+    if (replacing) {
+      forEachDOMRef(mounted.componentTree, ref => context.insertBefore(parent, ref, replacing));
+    } else {
+      forEachDOMRef(mounted.componentTree, ref => context.appendChild(parent, ref));
+    }
   }
+  // OP.APPEND: mount() already appended in order
 }
 
 // Creates nodes on virtual dom (vtext, vcomp, vnode)
