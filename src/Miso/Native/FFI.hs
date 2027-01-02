@@ -31,18 +31,16 @@ import Control.Monad
 -----------------------------------------------------------------------------
 import Miso
 -----------------------------------------------------------------------------
--- | Turn on the native console→syslog bridge for on-device debugging.
+-- | Make 'Miso.FFI.consoleError' messages show up in the device log.
 --
--- On a physical device, background-thread @console.*@ output is not printed to
--- the platform log (iOS syslog / Android logcat) without a LynxDevTool
--- connection. After calling this, every 'Miso.FFI.consoleError' (and any other
--- @console.error@) is mirrored — prefixed @[miso]@ — through
--- @lynx.reportError@, which the host /does/ surface in the device log. Grep for
--- @[miso]@ in @idevicesyslog@ (iOS) or @adb logcat@ (Android).
+-- On a device, console output is normally visible only with a debugger
+-- attached. After this call, every 'Miso.FFI.consoleError' message (and some
+-- of miso's own startup errors) also appears in the system log, prefixed
+-- @[miso]@: grep for it in @idevicesyslog@ (iOS) or @adb logcat@ (Android).
+-- Other @console.error@ calls from JavaScript are not included.
 --
--- Sets @globalThis.debug = true@; the bridge checks that flag per line, so this
--- takes effect immediately even though it runs after startup. Enable it early
--- (e.g. at the top of @main@) to capture diagnostics from the whole session.
+-- Applies from the moment it is called; call it at the top of @main@ to
+-- capture the whole session.
 enableDebugging :: IO ()
 enableDebugging = set "debug" True . Object =<< jsg "globalThis"
 -----------------------------------------------------------------------------
